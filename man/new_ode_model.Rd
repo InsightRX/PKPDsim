@@ -54,7 +54,16 @@ new_ode_model(
 
 \item{code}{C++ code specifying ODE system}
 
-\item{pk_code}{C++ code called at any event}
+\item{pk_code}{C++ code called at any event, i.e. at the start of each
+integration interval between consecutive event-table rows (doses, infusion
+ends, covariate update times, and requested observation times). Variables
+computed here are held constant over the interval. Time-varying covariates
+with \code{implementation = "interpolate"} take their interpolated value at the
+\emph{end} of the interval, analogous to NONMEM's \verb{$PK} (next observation
+carried backward). As a consequence, results can depend on which
+observation times are requested. To have a covariate effect follow the
+interpolated covariate continuously, put the covariate-dependent
+expression in \code{code} instead. See \code{\link[=new_covariate]{new_covariate()}} for details.}
 
 \item{dose_code}{C++ code called at dose event only}
 
