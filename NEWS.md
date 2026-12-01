@@ -1,3 +1,7 @@
+# PKPDsim (development version)
+
+- Documented how time-varying covariates with `implementation = "interpolate"` are applied in `pk_code` (evaluated once per event interval at the end-of-interval value, consistent with NONMEM `$PK`) versus the ODE `code` block (continuous). See `?new_covariate` and `?new_ode_model` (#150).
+
 # PKPDsim 1.4.1
 
 This release fixes a few minor issues:

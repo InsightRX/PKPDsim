@@ -24,7 +24,8 @@ the update times for the covariate}
 
 \item{implementation}{for time-varying covariates either 'locf' (last
 observation carried forward) or 'interpolate' (default). Non-numeric
-covariate values are assumed to be locf.}
+covariate values are assumed to be locf. See Details for how
+interpolated covariates are applied in \code{pk_code} vs. the ODE \code{code}.}
 
 \item{unit}{specify covariate unit (optional, for documentation purposes
 only)}
@@ -52,4 +53,30 @@ Object of class \code{"covariate"}
 }
 \description{
 Describe data for a covariate, either fixed or time-variant
+}
+\details{
+With \code{implementation = "interpolate"}, the covariate changes linearly
+between update times. How that is used in the model depends on where it
+appears in the model code (see \code{\link[=new_ode_model]{new_ode_model()}}):
+\itemize{
+\item In the ODE block (\code{code}), the covariate is recomputed at every evaluation
+of the ODE system, so it follows the interpolated values continuously.
+\item In \code{pk_code}, the covariate is evaluated once per integration interval
+between consecutive event-table rows (doses, infusion ends, covariate
+update times, and requested observation times), using its interpolated
+value at the \emph{end} of the interval. Any parameter derived from it in
+\code{pk_code} is held constant over that interval.
+}
+
+The \code{pk_code} behavior is intentional and mirrors NONMEM, where \verb{$PK} is
+evaluated for each data record and the values computed for a record are
+used to advance the system from the previous event up to that record (next
+observation carried backward). As in NONMEM, this means that for parameters
+calculated in \code{pk_code}, predictions can change slightly when additional
+observation times are requested, especially for covariates that change
+quickly relative to the spacing of the event grid (e.g. recovering renal
+function or neonatal weight). If the covariate effect should follow the
+interpolated covariate continuously, regardless of the requested
+observation times, write the covariate-dependent expression in \code{code}, e.g.
+\code{dAdt[1] = -(CL * CRCL / 100.0 / V) * A[1];}, at a small cost in speed.
 }
