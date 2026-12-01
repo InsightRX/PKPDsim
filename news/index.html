@@ -55,6 +55,10 @@
     </div>
 
     <div class="section level2">
+<h2 class="pkg-version" data-toc-text="development version" id="pkpdsim-development-version">PKPDsim (development version)<a class="anchor" aria-label="anchor" href="#pkpdsim-development-version"></a></h2>
+<ul><li>Documented how time-varying covariates with <code>implementation = "interpolate"</code> are applied in <code>pk_code</code> (evaluated once per event interval at the end-of-interval value, consistent with NONMEM <code>$PK</code>) versus the ODE <code>code</code> block (continuous). See <code><a href="../reference/new_covariate.html">?new_covariate</a></code> and <code><a href="../reference/new_ode_model.html">?new_ode_model</a></code> (<a href="https://github.com/InsightRX/PKPDsim/issues/150" class="external-link">#150</a>).</li>
+</ul></div>
+    <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.4.1" id="pkpdsim-141">PKPDsim 1.4.1<a class="anchor" aria-label="anchor" href="#pkpdsim-141"></a></h2><p class="text-muted">CRAN release: 2025-04-17</p>
 <p>This release fixes a few minor issues:</p>
 <ul><li>an edge case where dose-dependent variables or parameters were not correctly initialized</li>

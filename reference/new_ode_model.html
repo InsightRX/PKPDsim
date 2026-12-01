@@ -120,7 +120,16 @@
 
 
 <dt id="arg-pk-code">pk_code<a class="anchor" aria-label="anchor" href="#arg-pk-code"></a></dt>
-<dd><p>C++ code called at any event</p></dd>
+<dd><p>C++ code called at any event, i.e. at the start of each
+integration interval between consecutive event-table rows (doses, infusion
+ends, covariate update times, and requested observation times). Variables
+computed here are held constant over the interval. Time-varying covariates
+with <code>implementation = "interpolate"</code> take their interpolated value at the
+<em>end</em> of the interval, analogous to NONMEM's <code>$PK</code> (next observation
+carried backward). As a consequence, results can depend on which
+observation times are requested. To have a covariate effect follow the
+interpolated covariate continuously, put the covariate-dependent
+expression in <code>code</code> instead. See <code><a href="new_covariate.html">new_covariate()</a></code> for details.</p></dd>
 
 
 <dt id="arg-dose-code">dose_code<a class="anchor" aria-label="anchor" href="#arg-dose-code"></a></dt>

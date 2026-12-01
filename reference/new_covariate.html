@@ -90,7 +90,8 @@ the update times for the covariate</p></dd>
 <dt id="arg-implementation">implementation<a class="anchor" aria-label="anchor" href="#arg-implementation"></a></dt>
 <dd><p>for time-varying covariates either 'locf' (last
 observation carried forward) or 'interpolate' (default). Non-numeric
-covariate values are assumed to be locf.</p></dd>
+covariate values are assumed to be locf. See Details for how
+interpolated covariates are applied in <code>pk_code</code> vs. the ODE <code>code</code>.</p></dd>
 
 
 <dt id="arg-unit">unit<a class="anchor" aria-label="anchor" href="#arg-unit"></a></dt>
@@ -129,6 +130,29 @@ comments to each observation (optional, for documentation only)</p></dd>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>Object of class <code>"covariate"</code></p>
+    </div>
+    <div class="section level2">
+    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
+    <p>With <code>implementation = "interpolate"</code>, the covariate changes linearly
+between update times. How that is used in the model depends on where it
+appears in the model code (see <code><a href="new_ode_model.html">new_ode_model()</a></code>):</p><ul><li><p>In the ODE block (<code>code</code>), the covariate is recomputed at every evaluation
+of the ODE system, so it follows the interpolated values continuously.</p></li>
+<li><p>In <code>pk_code</code>, the covariate is evaluated once per integration interval
+between consecutive event-table rows (doses, infusion ends, covariate
+update times, and requested observation times), using its interpolated
+value at the <em>end</em> of the interval. Any parameter derived from it in
+<code>pk_code</code> is held constant over that interval.</p></li>
+</ul><p>The <code>pk_code</code> behavior is intentional and mirrors NONMEM, where <code>$PK</code> is
+evaluated for each data record and the values computed for a record are
+used to advance the system from the previous event up to that record (next
+observation carried backward). As in NONMEM, this means that for parameters
+calculated in <code>pk_code</code>, predictions can change slightly when additional
+observation times are requested, especially for covariates that change
+quickly relative to the spacing of the event grid (e.g. recovering renal
+function or neonatal weight). If the covariate effect should follow the
+interpolated covariate continuously, regardless of the requested
+observation times, write the covariate-dependent expression in <code>code</code>, e.g.
+<code>dAdt[1] = -(CL * CRCL / 100.0 / V) * A[1];</code>, at a small cost in speed.</p>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

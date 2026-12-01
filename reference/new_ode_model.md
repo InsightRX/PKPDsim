@@ -63,7 +63,18 @@ new_ode_model(
 
 - pk_code:
 
-  C++ code called at any event
+  C++ code called at any event, i.e. at the start of each integration
+  interval between consecutive event-table rows (doses, infusion ends,
+  covariate update times, and requested observation times). Variables
+  computed here are held constant over the interval. Time-varying
+  covariates with `implementation = "interpolate"` take their
+  interpolated value at the *end* of the interval, analogous to NONMEM's
+  `$PK` (next observation carried backward). As a consequence, results
+  can depend on which observation times are requested. To have a
+  covariate effect follow the interpolated covariate continuously, put
+  the covariate-dependent expression in `code` instead. See
+  [`new_covariate()`](https://insightrx.github.io/PKPDsim/reference/new_covariate.md)
+  for details.
 
 - dose_code:
 
