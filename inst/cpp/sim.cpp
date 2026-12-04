@@ -22,27 +22,17 @@ struct ode_out {
   vector<state_type> y;
 };
 
-ode_out sim_cpp (const NumericVector Ainit, double t_start, double t_end, double step_size) {
-  int n_steps = (int) ceil((t_end-t_start)/step_size);
-  vector<state_type> x_vec;
-  vector<double> tim;
-  NumericMatrix A_ret (n_steps, n_comp+2);
-  std::fill(A_ret.begin(), A_ret.end(), 0);
-  state_type A = {} ;
-  for(int j = 0; j < n_comp; j++) {
-    A[j] = Ainit(j);
-  }
-  ode_out tmp;
-  std::vector<double> times( 2 );
-  times[0] = t_start;
-  times[1] = t_end;
-  integrate_times (stepr , ode, A, times, step_size, push_back_solution (x_vec, tim));
-  tmp.y    = x_vec;
-  tmp.time = tim;
-  return(tmp);
+void sim_cpp (ode_out &tmp, const state_type &Ainit, double t_start, double t_end, double step_size) {
+  tmp.y.clear();
+  tmp.time.clear();
+  state_type A = Ainit;
+  double times[2] = { t_start, t_end };
+  // functor (rather than function pointer) lets the compiler inline ode()
+  auto sys = [](const state_type &x, state_type &dxdt, double tt) { ode(x, dxdt, tt); };
+  integrate_times (stepr , sys, A, times, times + 2, step_size, push_back_solution (tmp.y, tmp.time));
 }
 
-int first_dose_index(std::vector<double> time, std::vector<int> evid) {
+int first_dose_index(const std::vector<double> &time, const std::vector<int> &evid) {
   // find row index for first dose (evid=1, doesn't have to be first event row)
   // returns 0 if no dose given at all
   int index = 0;
@@ -59,7 +49,7 @@ void set_covariates(int i) {
   // insert covariates for integration period
 }
 
-void pk_code (int i, std::vector<double> times, std::vector<double> doses, double prv_dose, std::vector<int> dose_cmt, std::vector<int> dose_type, Rcpp::NumericVector iov_bin) {
+void pk_code (int i, const std::vector<double> &times, const std::vector<double> &doses, double prv_dose, const std::vector<int> &dose_cmt, const std::vector<int> &dose_type, const Rcpp::NumericVector &iov_bin) {
   // insert custom pk event code
 }
 
@@ -201,7 +191,10 @@ List sim_wrapper_cpp (NumericVector A, List design, List par, NumericVector iov_
   ode(A_dum, dAdt_dum, 0);
 
   // insert_state_init
-  NumericVector Aupd = clone(A);
+  state_type Aupd = {};
+  for(int i = 0; i < n_comp; i++) {
+    Aupd[i] = A[i];
+  }
 
   for(int i = 0; i < n_comp; i++) { // make sure A and variables in ode block are initialized before start
     A_dum[i] = Aupd[i];
@@ -209,6 +202,10 @@ List sim_wrapper_cpp (NumericVector A, List design, List par, NumericVector iov_
   // call ode() again, make sure variables derived from compartment amounts are initialized
   ode(A_dum, dAdt_dum, 0);
 
+  ode_out tmp;
+  t.reserve(len);
+  y.reserve(len);
+  y_type.reserve(len);
   for(int i = 0; i < (len-1); i++) {
     t_start = times[i];
     t_end = times[(i+1)];
@@ -240,14 +237,14 @@ List sim_wrapper_cpp (NumericVector A, List design, List par, NumericVector iov_
     // Don't integrate past the original t_max; avoid unnecessarily large vectors
     if(t_start > t_max_design) break;
     t_end = std::min(t_end, t_max_design);
-    ode_out tmp = sim_cpp(Aupd, t_start, t_end, step_size);
+    sim_cpp(tmp, Aupd, t_start, t_end, step_size);
     if(start == 0) { // make sure observation variables are stored
       int k = 0;
       // insert scale definition for observation
       // insert saving initial observations to obs object(s)
       // insert copy variables into all variables
     }
-    state_type tail = tmp.y.back();
+    const state_type &tail = tmp.y.back();
     if(start == 0) {
       t.insert(t.end(), tmp.time.begin(), tmp.time.end());
       y.insert(y.end(), tmp.y.begin(), tmp.y.end());
