@@ -23,6 +23,9 @@ struct ode_out {
 };
 
 void sim_cpp (ode_out &tmp, const state_type &Ainit, double t_start, double t_end, double step_size) {
+  if(t_end > t_start && !(step_size > 0)) {
+    stop("Integration step size must be a positive number.");
+  }
   tmp.y.clear();
   tmp.time.clear();
   state_type A = Ainit;
@@ -202,7 +205,7 @@ List sim_wrapper_cpp (NumericVector A, List design, List par, NumericVector iov_
   // call ode() again, make sure variables derived from compartment amounts are initialized
   ode(A_dum, dAdt_dum, 0);
 
-  ode_out tmp;
+  ode_out pkpdsim_ode_buffer; // reused for every integration interval
   t.reserve(len);
   y.reserve(len);
   y_type.reserve(len);
@@ -237,6 +240,7 @@ List sim_wrapper_cpp (NumericVector A, List design, List par, NumericVector iov_
     // Don't integrate past the original t_max; avoid unnecessarily large vectors
     if(t_start > t_max_design) break;
     t_end = std::min(t_end, t_max_design);
+    ode_out &tmp = pkpdsim_ode_buffer;
     sim_cpp(tmp, Aupd, t_start, t_end, step_size);
     if(start == 0) { // make sure observation variables are stored
       int k = 0;

@@ -17,7 +17,10 @@
 #' @noRd
 merge_obs_grid <- function(grid, comb) {
   by <- c("t_obs_type", "id", "comp")
-  if(!identical(names(grid), by) || !all(by %in% names(comb)) || nrow(grid) == 0 || nrow(comb) == 0) {
+  if(!identical(names(grid), by) || !all(by %in% names(comb)) || anyDuplicated(names(comb)) ||
+     nrow(grid) == 0 || nrow(comb) == 0) {
+    ## e.g. a parameter named `comp` or `id` included in the output: let
+    ## merge() handle (and reject) this exactly as before
     return(merge(grid, comb, all = FALSE))
   }
   y <- as.data.frame(comb)
