@@ -212,6 +212,37 @@ create_event_table <- function(
       design[[paste0("gradients_", names(covariates)[j])]] <- 0
       nam <- names(covariates)[j]
       tmp <- covt[covt$name == nam,]
+      tm <- tmp$time
+      vl <- tmp$value
+      impl <- tmp$implementation
+      if(length(tm) > 0 && !anyNA(tm) && !anyNA(impl) && !anyNA(design$t)) {
+        ## Fast path: same assignments as the loop below, but on plain
+        ## vectors instead of data.frame subsets.
+        cv <- design[[paste0("cov_", nam)]]
+        ct <- design[[paste0("cov_t_", nam)]]
+        gr <- design[[paste0("gradients_", nam)]]
+        n_pts <- length(tm)
+        for(i in seq_len(n_pts)) {
+          sel <- design$t >= tm[i]
+          cv[sel] <- vl[i]
+          ct[sel] <- tm[i]
+          if(tolower(impl[i]) != "locf") {
+            if(i < n_pts) {
+              if((tm[i+1] - tm[i]) > 0) {
+                gr[sel] <- (vl[i+1] - vl[i]) / (tm[i+1] - tm[i])
+              }
+            } else {
+              gr[sel] <- 0
+            }
+          } else {
+            gr[] <- 0
+          }
+        }
+        design[[paste0("cov_", nam)]] <- cv
+        design[[paste0("cov_t_", nam)]] <- ct
+        design[[paste0("gradients_", nam)]] <- gr
+        next
+      }
       for(i in 1:length(tmp[,1])) {
         design[design$t >= tmp[i,]$time, c(paste0("cov_", nam))] <- tmp[i,]$value
         design[design$t >= tmp[i,]$time, c(paste0("cov_t_", nam))] <- tmp[i,]$time

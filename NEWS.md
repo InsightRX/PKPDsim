@@ -1,6 +1,7 @@
 # PKPDsim (development version)
 
 - Faster ODE simulation: the compiled solver no longer copies the event table at every event, no longer allocates an unused matrix per integration interval, and passes the ODE system to odeint in an inlinable form. The ODE call is roughly 2-10x faster for designs with many events. Simulation results are unchanged (bit-identical). Note: custom `pk_code` can no longer modify `times`, `doses`, `dose_cmt`, `dose_type` or `iov_bin` (these are now read-only).
+- Faster `sim()`: reduced R overhead around the ODE call (event table construction, de-duplication, joining output to the observation grid, wide-to-long reshape), making `sim()` roughly 2-3x faster. Simulated values, columns and row order are unchanged; the only visible difference is that the row names of the output are now simply `1..n`.
 - Documented how time-varying covariates with `implementation = "interpolate"` are applied in `pk_code` (evaluated once per event interval at the end-of-interval value, consistent with NONMEM `$PK`) versus the ODE `code` block (continuous). See `?new_covariate` and `?new_ode_model` (#150).
 
 # PKPDsim 1.4.1
