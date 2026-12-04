@@ -493,9 +493,27 @@ sim <- function (ode = NULL,
     if(length(p_i$t_inf) < length(p_i$dose_times)) {
       p_i$t_inf <- rep(p_i$t_inf[1], length(p_i$dose_times))
     }
+    ## Set infusion rates. Work on the plain `rate` vector instead of
+    ## assigning into a subset of the data.frame for every dose (slow).
+    ## This only does something when `t_inf` is supplied in the parameters.
+    ## Unusual cases (no or NA matches, non-scalar rate) fall back to the
+    ## data.frame assignment, so behavior is unchanged.
+    rate_vec <- design_i$rate
     for(k in seq(p_i$dose_times)) {
-      design_i[design_i$t >= p_i$dose_times[k] & design_i$t < (p_i$dose_times[k] + p_i$t_inf[k]),]$rate <- (p_i$dose_amts[k] / p_i$t_inf[k])
+      idx_rate <- design_i$t >= p_i$dose_times[k] & design_i$t < (p_i$dose_times[k] + p_i$t_inf[k])
+      rate_k <- p_i$dose_amts[k] / p_i$t_inf[k]
+      if(length(idx_rate) == 0 && length(rate_k) == 0) {
+        next # no `t_inf` in parameters (the usual case): nothing to assign
+      }
+      if(length(rate_k) == 1 && length(idx_rate) == length(rate_vec) && !anyNA(idx_rate) && any(idx_rate)) {
+        rate_vec[idx_rate] <- rate_k
+      } else {
+        design_i$rate <- rate_vec
+        design_i[idx_rate,]$rate <- rate_k
+        rate_vec <- design_i$rate
+      }
     }
+    design_i$rate <- rate_vec
     p_i$rate <- 0
 
     ## Inter-occasion variability:
@@ -541,14 +559,7 @@ sim <- function (ode = NULL,
       # labeled 1
       comp_labels <- gsub("y", "1", comp_labels)
 
-      dat_ind <- reshape(
-        tmp,
-        direction = "long",
-        varying = list(y_cols),
-        v.names = "y",
-        times = comp_labels,
-        timevar = "comp"
-      )
+      dat_ind <- reshape_comp_long(tmp, y_cols, comp_labels)
       dat_ind$id <- i
       dat_ind <- data.table::rbindlist(
         list(dat_ind, dat_obs),
@@ -616,23 +627,38 @@ sim <- function (ode = NULL,
   ## but leave ones that were also in t_obs
   ## also leave extra obs when bolus, because this may be needed (controlled below using `extra_t_obs`)
   dose_times <- design_i[design_i$evid > 0, ]$t
-  comb <- comb[! (comb$t %in% dose_times & duplicated(paste(comb$id, comb$comp, comb$t, comb$obs_type, comb$y, sep="_"))),]
+  ## `t_chr` is how paste() converts `t`, computed once and reused below.
+  ## A row can only duplicate an earlier row with the same `t_chr`, so the
+  ## (expensive) key including `y` is only built for rows sharing a `t_chr`
+  ## with a row at a dose time.
+  t_chr <- as.character(comb$t)
+  is_dose_t <- comb$t %in% dose_times
+  cand <- t_chr %in% t_chr[is_dose_t]
+  dup_y <- logical(nrow(comb))
+  dup_y[cand] <- duplicated(paste(comb$id[cand], comb$comp[cand], t_chr[cand], comb$obs_type[cand], comb$y[cand], sep="_"))
+  .rows_keep <- !(is_dose_t & dup_y)
+  comb <- comb[.rows_keep,]
+  t_chr <- t_chr[.rows_keep]
 
+  dup_t <- duplicated(paste(comb$id, comb$comp, t_chr, comb$obs_type, sep="_"))
   if(!extra_t_obs) {
     ## include the observations at which a bolus dose is added into the output object too
-    comb <- comb[!duplicated(paste(comb$id, comb$comp, comb$t, comb$obs_type, sep="_")),]
+    .rows_keep <- !dup_t
   } else { # only remove duplicates at t=0
-    comb <- comb[!(duplicated(paste(comb$id, comb$comp, comb$t, comb$obs_type, sep="_")) & comb$t == 0),]
+    .rows_keep <- !(dup_t & comb$t == 0)
   }
+  comb <- comb[.rows_keep,]
+  t_chr <- t_chr[.rows_keep]
   grid <- expand.grid(paste(t_obs, obs_type, sep="_"), unique(comb$id), unique(comb$comp))
   colnames(grid) <- c("t_obs_type", "id", "comp")
-  comb$t_obs_type <- paste(comb$t, comb$obs_type, sep = "_")
+  comb$t_obs_type <- paste(t_chr, comb$obs_type, sep = "_")
   comb$rownr <- 1:nrow(comb) # keep row-ordering during merge
   # Extract all timepoints requested, note that times are still shifted by t_ss
   # and/or t_init
-  comb <- merge(grid, comb, all=FALSE)[, c("id", "t_obs_type", "t", "comp", "y", "obs_type", "rownr", all_names)]
+  comb <- merge_obs_grid(grid, comb)[, c("id", "t_obs_type", "t", "comp", "y", "obs_type", "rownr", all_names)]
   rm_cols <- which(colnames(comb) %in% c("t_obs_type", "rownr"))
   comb <- comb[order(comb$id, comb$comp, comb$t, comb$obs_type, comb$rownr, decreasing=FALSE), -rm_cols]
+  rownames(comb) <- NULL
   if(!is.null(regimen_orig$ss_regimen)) {
     t_ss <- utils::tail(regimen_orig$ss_regimen$dose_times,1) + regimen_orig$ss_regimen$interval
     comb$t <- as.num(comb$t) - t_ss

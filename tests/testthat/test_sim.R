@@ -1602,3 +1602,26 @@ test_that("sim does not exhaust memory when lagtime exceeds the simulation windo
   # the code does not crash simulating out 1e7 hours due to large TLAG)
   expect_true(all(result$y == 0))
 })
+
+test_that("non-positive integration step size gives an error", {
+  reg <- new_regimen(amt = 100, times = 0, type = "bolus")
+  for (step in c(-0.1, 0)) {
+    expect_error(
+      sim(mod_1cmt_iv, parameters = list(CL = 1, V = 10), regimen = reg,
+          t_obs = 0:2, int_step_size = step, only_obs = TRUE),
+      "step size must be a positive number"
+    )
+  }
+})
+
+test_that("state_init code can declare a variable named `tmp`", {
+  skip_on_cran()
+  mod <- new_ode_model(
+    code = "dAdt[1] = -(CL/V)*A[1];",
+    state_init = "double tmp = 5;\nA[1] = tmp",
+    parameters = list(CL = 1, V = 10)
+  )
+  res <- sim(mod, parameters = list(CL = 1, V = 10),
+             regimen = new_regimen(amt = 0, times = 0), t_obs = 0, only_obs = TRUE)
+  expect_equal(res$y, 5)
+})
