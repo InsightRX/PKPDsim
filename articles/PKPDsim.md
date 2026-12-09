@@ -71,13 +71,13 @@ format, i.e. one row per observed timepoint, and split by compartment:
 head(dat)
 ```
 
-    ##     id t comp        y obs_type
-    ## 1    1 0    1  0.00000        1
-    ## 4    1 1    1 60.65307        1
-    ## 38   1 2    1 36.78794        1
-    ## 72   1 3    1 22.31302        1
-    ## 106  1 4    1 13.53353        1
-    ## 140  1 5    1  8.20850        1
+    ##   id t comp        y obs_type
+    ## 1  1 0    1  0.00000        1
+    ## 2  1 1    1 60.65307        1
+    ## 3  1 2    1 36.78794        1
+    ## 4  1 3    1 22.31302        1
+    ## 5  1 4    1 13.53353        1
+    ## 6  1 5    1  8.20850        1
 
 To check what output was produced by
 [`sim()`](https://insightrx.github.io/PKPDsim/reference/sim.md), let’s

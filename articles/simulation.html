@@ -111,13 +111,13 @@ command for <code><a href="../reference/sim.html">sim()</a></code> looks e.g. l
 <span>  regimen <span class="op">=</span> <span class="va">regimen</span></span>
 <span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">dat1</span><span class="op">)</span></span></code></pre></div>
-<pre><code><span><span class="co">##    id t comp        y obs_type</span></span>
-<span><span class="co">## 1   1 0    1  0.00000        1</span></span>
-<span><span class="co">## 3   1 1    1 47.58129        1</span></span>
-<span><span class="co">## 25  1 2    1 90.63462        1</span></span>
-<span><span class="co">## 47  1 3    1 82.00960        1</span></span>
-<span><span class="co">## 65  1 4    1 74.20535        1</span></span>
-<span><span class="co">## 67  1 5    1 67.14378        1</span></span></code></pre>
+<pre><code><span><span class="co">##   id t comp        y obs_type</span></span>
+<span><span class="co">## 1  1 0    1  0.00000        1</span></span>
+<span><span class="co">## 2  1 1    1 47.58129        1</span></span>
+<span><span class="co">## 3  1 2    1 90.63462        1</span></span>
+<span><span class="co">## 4  1 3    1 82.00960        1</span></span>
+<span><span class="co">## 5  1 4    1 74.20535        1</span></span>
+<span><span class="co">## 6  1 5    1 67.14378        1</span></span></code></pre>
 <p>By default, the observation times will include an observation every 1
 hour. However, you can specify a vector of observation times to get only
 those observations:</p>
@@ -129,13 +129,13 @@ those observations:</p>
 <span>  t_obs <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.5</span>, <span class="fl">2</span>, <span class="fl">4</span>, <span class="fl">8</span>, <span class="fl">12</span>, <span class="fl">16</span>, <span class="fl">24</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">dat2</span><span class="op">)</span></span></code></pre></div>
-<pre><code><span><span class="co">##    id    t comp        y obs_type</span></span>
-<span><span class="co">## 1   1  0.5    1 24.38529        1</span></span>
-<span><span class="co">## 7   1  2.0    1 90.63462        1</span></span>
-<span><span class="co">## 11  1  4.0    1 74.20535        1</span></span>
-<span><span class="co">## 13  1  8.0    1 49.74134        1</span></span>
-<span><span class="co">## 3   1 12.0    1 33.34261        1</span></span>
-<span><span class="co">## 5   1 16.0    1 96.55558        1</span></span></code></pre>
+<pre><code><span><span class="co">##   id    t comp        y obs_type</span></span>
+<span><span class="co">## 1  1  0.5    1 24.38529        1</span></span>
+<span><span class="co">## 2  1  2.0    1 90.63462        1</span></span>
+<span><span class="co">## 3  1  4.0    1 74.20535        1</span></span>
+<span><span class="co">## 4  1  8.0    1 49.74134        1</span></span>
+<span><span class="co">## 5  1 12.0    1 33.34261        1</span></span>
+<span><span class="co">## 6  1 16.0    1 96.55558        1</span></span></code></pre>
   </main>
 </div>
 
