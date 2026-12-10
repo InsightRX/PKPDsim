@@ -15,6 +15,9 @@ sim_core <- function(
   t_init = 0,
   lagtime = c(0)
 ) {
+  ## NOTE: for speed, `sim_ipred_core()` in PKPDmap duplicates the `ode()` call
+  ## and the observation matching below. When changing either, also update PKPDmap.
+  ## TODO: consolidate when PKPDsim and PKPDmap are merged.
   tmp <- ode(
     A = sim_object$A_init,
     design = sim_object$design,
