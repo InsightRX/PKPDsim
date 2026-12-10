@@ -101,7 +101,7 @@ sim()  →  compiled C++ ODE solver (Boost odeint RK4)
     ↓
 data.frame output (compartment amounts × time)</code></pre>
 <p><code><a href="reference/sim.html">sim()</a></code> and <code><a href="reference/sim_core.html">sim_core()</a></code> are siblings, not a chain: <code><a href="reference/sim.html">sim()</a></code> never calls <code><a href="reference/sim_core.html">sim_core()</a></code>. Both end up calling the compiled <code>ode</code> object directly.</p>
-<p><code><a href="reference/sim.html">sim()</a></code> branches: if <code>analytical</code> is supplied it skips ODE solving entirely and routes through <code><a href="reference/advan.html">advan()</a></code> / <code><a href="reference/advan_create_data.html">advan_create_data()</a></code> / <code><a href="reference/advan_parse_output.html">advan_parse_output()</a></code> (<code>R/sim.R</code>, around the “Use analytical equations (ADVAN)” block). Otherwise it builds an event table and calls the dynamically compiled ODE solver.</p>
+<p><code><a href="reference/sim.html">sim()</a></code> branches: if <code>analytical</code> is supplied it skips ODE solving entirely and routes through <code><a href="reference/advan.html">advan()</a></code> / <code><a href="reference/advan_create_data.html">advan_create_data()</a></code> / <code><a href="reference/advan_parse_output.html">advan_parse_output()</a></code> (<code>sim_analytical()</code> in <code>R/sim_inputs.R</code>). Otherwise it builds an event table and calls the dynamically compiled ODE solver.</p>
 </div>
 <div class="section level3">
 <h3 id="key-function-files">Key function files<a class="anchor" aria-label="anchor" href="#key-function-files"></a></h3>
@@ -109,6 +109,8 @@ data.frame output (compartment amounts × time)</code></pre>
 <strong><code>R/new_ode_model.R</code></strong> — Defines ODE models: takes user-supplied C++ ODE code as a string, transforms it (index-shifting, auto-declaring variables, injecting infusion rate terms), then compiles it dynamically via <code><a href="https://rdrr.io/pkg/Rcpp/man/sourceCpp.html" class="external-link">Rcpp::sourceCpp()</a></code>. This is the entry point for custom models.</li>
 <li>
 <strong><code>R/sim.R</code></strong> — Main user-facing simulation function. Handles input validation, covariate interpolation, IIV sampling and application, event-table construction, and then either calls the compiled <code>ode</code> object or routes to the ADVAN analytical path.</li>
+<li>
+<strong><code>R/sim_inputs.R</code></strong>, <strong><code>R/sim_individual.R</code></strong>, <strong><code>R/sim_output.R</code></strong>, <strong><code>R/sim_helpers.R</code></strong> — Internal helpers for <code><a href="reference/sim.html">sim()</a></code>: checking/preparing input, the steps performed per individual, and post-processing of the combined output.</li>
 <li>
 <strong><code>R/sim_core.R</code></strong> — Separate fast entry point for iterative use (estimation, optimal design). It consumes a precalculated design — e.g. the object from <code>sim(..., return_design = TRUE)</code> — and calls the compiled <code>ode</code> with no validation.</li>
 <li>
@@ -156,7 +158,7 @@ data.frame output (compartment amounts × time)</code></pre>
 </div>
 <div class="section level3">
 <h3 id="variability-modeling">Variability modeling<a class="anchor" aria-label="anchor" href="#variability-modeling"></a></h3>
-<p>IIV is sampled and applied in <code>R/sim.R</code>: <code><a href="reference/mvrnorm2.html">mvrnorm2()</a></code> draws the ETAs, and the <code>omega_type</code> block applies them per parameter. Accepted <code>omega_type</code> values are <code>exponential</code> (<code>TVPAR * exp(ETA)</code>) and <code>normal</code> (<code>TVPAR + ETA</code>).</p>
+<p>IIV is sampled and applied from <code>R/sim.R</code>: <code>sample_etas()</code> draws the ETAs (using <code><a href="reference/mvrnorm2.html">mvrnorm2()</a></code>), and <code>apply_iiv()</code> applies them per parameter. Accepted <code>omega_type</code> values are <code>exponential</code> (<code>TVPAR * exp(ETA)</code>) and <code>normal</code> (<code>TVPAR + ETA</code>).</p>
 <p>IOV is different: <code>R/new_ode_model.R</code> generates the <code>kappa_*</code> bin logic into the model C++ at compile time, and the compiled solver picks the right bin at runtime from the <code>iov_bins</code> passed through <code><a href="reference/sim.html">sim()</a></code>.</p>
 <p>Mixture models and quasi-random (Halton/Sobol) sampling are supported via <code>randtoolbox</code>.</p>
 </div>

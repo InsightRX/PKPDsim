@@ -78,9 +78,8 @@ routes through
 [`advan_create_data()`](https://insightrx.github.io/PKPDsim/reference/advan_create_data.md)
 /
 [`advan_parse_output()`](https://insightrx.github.io/PKPDsim/reference/advan_parse_output.md)
-(`R/sim.R`, around the “Use analytical equations (ADVAN)” block).
-Otherwise it builds an event table and calls the dynamically compiled
-ODE solver.
+(`sim_analytical()` in `R/sim_inputs.R`). Otherwise it builds an event
+table and calls the dynamically compiled ODE solver.
 
 ### Key function files
 
@@ -94,6 +93,11 @@ ODE solver.
   validation, covariate interpolation, IIV sampling and application,
   event-table construction, and then either calls the compiled `ode`
   object or routes to the ADVAN analytical path.
+- **`R/sim_inputs.R`**, **`R/sim_individual.R`**, **`R/sim_output.R`**,
+  **`R/sim_helpers.R`** — Internal helpers for
+  [`sim()`](https://insightrx.github.io/PKPDsim/reference/sim.md):
+  checking/preparing input, the steps performed per individual, and
+  post-processing of the combined output.
 - **`R/sim_core.R`** — Separate fast entry point for iterative use
   (estimation, optimal design). It consumes a precalculated design —
   e.g. the object from `sim(..., return_design = TRUE)` — and calls the
@@ -176,11 +180,12 @@ initializes compartment amounts.
 
 ### Variability modeling
 
-IIV is sampled and applied in `R/sim.R`:
-[`mvrnorm2()`](https://insightrx.github.io/PKPDsim/reference/mvrnorm2.md)
-draws the ETAs, and the `omega_type` block applies them per parameter.
-Accepted `omega_type` values are `exponential` (`TVPAR * exp(ETA)`) and
-`normal` (`TVPAR + ETA`).
+IIV is sampled and applied from `R/sim.R`: `sample_etas()` draws the
+ETAs (using
+[`mvrnorm2()`](https://insightrx.github.io/PKPDsim/reference/mvrnorm2.md)),
+and `apply_iiv()` applies them per parameter. Accepted `omega_type`
+values are `exponential` (`TVPAR * exp(ETA)`) and `normal`
+(`TVPAR + ETA`).
 
 IOV is different: `R/new_ode_model.R` generates the `kappa_*` bin logic
 into the model C++ at compile time, and the compiled solver picks the
