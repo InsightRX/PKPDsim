@@ -71,3 +71,19 @@ test_that("add_covariates_to_output interpolates covariates", {
   expect_equal(res$AGE, c(50, 50, 50))
   expect_equal(res$y, 1:3)
 })
+
+test_that("infusion rates from one individual are not used for later individuals", {
+  local_mocked_bindings(
+    sample_etas = function(...) matrix(c(log(8), 0), ncol = 1)
+  )
+  args <- list(
+    ode = mod_1cmt_iv,
+    parameters = list(t_inf = 1, CL = 5, V = 50),
+    regimen = new_regimen(amt = 100, times = 1, type = "infusion", t_inf = 2),
+    t_obs = c(2, 4, 6, 10),
+    only_obs = TRUE
+  )
+  ref <- do.call(sim, args) # t_inf = 1 for the only individual
+  res <- do.call(sim, c(args, list(omega = 1, n_ind = 2))) # t_inf = 8 and 1
+  expect_equal(res$y[res$id == 2], ref$y)
+})
