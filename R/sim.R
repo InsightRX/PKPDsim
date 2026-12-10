@@ -123,39 +123,26 @@ sim <- function (ode = NULL,
 
   if(!is.null(t_obs)) {
     extra_t_obs <- FALSE # when t_obs specified manually, we want to return the exact requested timepoints without any duplicates
+    t_obs <- round(t_obs, 6)
   }
   if(!is.null(seed)) {
     set.seed(seed)
   }
-  if(!is.null(regimen$ss_regimen)) { ## prepend the doses to get to steady state
-    regimen_orig <- regimen
-    regimen <- join_regimen(regimen_orig$ss_regimen, regimen, interval = regimen_orig$ss_regimen$interval)
-    t_ss <- max(regimen_orig$ss_regimen$dose_times) + regimen_orig$ss_regimen$interval
-    # covariate times get adjusted below, along with t_init adjustment
-    # t_max & t_obs are adjusted later
-  } else {
-    t_ss <- 0
-    regimen_orig <- regimen
-  }
+  is_option_set <- function(x) !is.null(x) && x # for `output_include`
+
+  ## Prepare regimen, and shift times for steady state and initialization
+  regimen_orig <- regimen
   # if we have both TDM before the first dose and steady state dosing, we want
   # to shift dosing only as much as we need to. Keep t_init and t_ss as separate
   # variables, however, since we need to refer to these time shifts in different
   # places.
+  t_ss <- get_ss_duration(regimen)
   t_init <- pmax(0, t_init - t_ss)
-  # adjust max simulation time based on time shifts + specified obs
+  t_shift <- t_init + t_ss
+  t_obs_orig <- t_obs + t_init
   if (!is.null(t_max)) t_max <- t_max + t_init + t_ss
-  ## Add duplicate "doses" to regimen, e.g. for double-absorption compartments
-  dose_dupl <- attr(ode, "dose")$duplicate
-  if(!is.null(dose_dupl)) {
-    if(is.null(regimen$cmt)) {
-      regimen$cmt <- attr(ode, "dose")$cmt
-    }
-    regimen_dupl <- regimen
-    for(i in 1:length(dose_dupl)) {
-      regimen_dupl$cmt <- dose_dupl[i]
-      regimen <- merge_regimen(list(regimen, regimen_dupl))
-    }
-  }
+  regimen <- prepend_ss_regimen(regimen)
+  regimen <- add_duplicate_doses(regimen, ode)
   lagtime <- parse_lagtime(lagtime, ode, parameters)
   if(!is.null(attr(ode, "dose")$duration_scale)) {
     regimen <- apply_duration_scale(
@@ -168,187 +155,58 @@ sim <- function (ode = NULL,
   if(t_init != 0 || t_ss != 0) {
     regimen$dose_times <- regimen$dose_times + t_init
     if (!is.null(covariates)) {
-      for (key in names(covariates)) {
-        covariates[[key]] <- new_covariate(
-          value = covariates[[key]]$value,
-          times = covariates[[key]]$times + t_init + t_ss,
-          implementation = covariates[[key]]$implementation
-        )
-      }
+      covariates <- shift_covariates(covariates, t_init, t_ss)
     } else if (!is.null(covariates_table)) {
       covariates_table$t <- covariates_table$t + t_init + t_ss
     }
   }
+
+  ## Check and parse input
   p <- as.list(parameters)
-  if(!is.null(t_obs)) {
-    t_obs <- round(t_obs, 6)
-  }
-  t_obs_orig <- t_obs + t_init
   if(checks) {
     if(!is.null(parameters) && !is.null(parameters_table)) {
       stop("Both `parameters` and `parameters_table` are specified!")
     }
-    ## test_pointer looks if the model is in memory, will throw error if needs to be recompiled.
-    test_pointer(ode)
-    if(is.null(ode) && is.null(analytical)) {
-      stop("Either an ODE system (`ode`) or an analytical equation (`analytical`) should be provided to `sim()`")
-    }
-    if(!is.null(attr(ode, "cpp")) && attr(ode, "cpp")) {
-      cpp <- TRUE
-    } else {
-      cpp <- FALSE
-    }
-
-    ## Add _kappa parameters (IOV) if not specified by user but required by model
-    if(!is.null(attr(ode, "parameters"))) {
-      p_mod <- attr(ode, "parameters")
-      m <- stringr::str_detect(p_mod, "kappa_")
-      if(any(m)) {
-        if(verbose) message("Some IOV parameters (kappa) not supplied, setting to 0.")
-        p_kappa <- p_mod[m]
-        for(key in p_kappa) { # just set to zero, i.e. no IOV
-          if(is.null(parameters[[key]])) parameters[[key]] <- 0
-        }
-        p <- parameters
-      }
-    }
-    ## Throw warning when iov_bins supplied but no IOV in model, and reset iov_bins
-    if(!is.null(iov_bins) && !is.null(attr(ode, "iov")$n_bins) && attr(ode, "iov")$n_bins == 1) {
-      stop("No IOV implemented for this model, please set `iov_bins` argument to `NULL`.")
-    }
-    if(!is.null(attr(ode, "iov")$n_bins) && attr(ode, "iov")$n_bins > 1) {
-      if(attr(ode, "iov")$n_bins < (length(iov_bins)-1)) {
-        stop("Number of allowed IOV bins for model is lower than number of bins supplied in `iov_bins`. Please reduce the number of requested IOV bins in the `sim()` call, or increase the number of IOV bins allowed for the model.")
-      } else if (attr(ode, "iov")$n_bins > (length(iov_bins)-1)) {
-        warning("Number of allowed IOV bins for model is higher than number of bins supplied in `iov_bins`.")
-      }
-    }
-    if(is.null(analytical)) {
-      if(inherits(ode, "function") && !isTRUE(attr(ode, "cpp"))) {
-        stop("Sorry. Non-C++ functions are deprecated as input for ODE.")
-      } else {
-        if(inherits(ode, "function")) {
-          size <- attr(ode,  "size")
-        } else {
-          size <- attr(get(ode),  "size")
-        }
-      }
-    } else {
-      size <- attr(analytical, "size")
-    }
-    if(is.null(lagtime)) {
-      lagtime <- rep(0, size) # needs to have at least 1 zero value, cannot be NULL when passed to cpp func
-    }
-    if(is.null(ode) && is.null(analytical)) {
-      stop("Please specify at least the required arguments 'ode' or 'analytical' for simulations.")
-    }
-    if(is.null(parameters) && is.null(parameters_table)) {
-      stop("Please specify 'parameters' (or `parameters_table`) for the model.")
-    }
-    if(is.null(regimen)) {
-      stop("Please specify a regimen created using the `new_regimen()` function.")
-    }
-    #  if(!is.null(t_tte)) {
-    #    stop("Please specify possible observation times for time-to-event analysis as 't_tte' argument!")
-    #  }
-    if(is.null(analytical)) {
-      if(inherits(ode, "function") && is.null(attr(ode, "cpp")) || attr(ode, "cpp") == FALSE) {
-        stop("Sorry. Non-C++ functions are deprecated.")
-      }
-    }
-    if(!is.null(covariates)) {
-      if(!is.null(covariates_table)) {
-        stop("Both `covariates` and `covariates_table` are specified!")
-      }
-      if(!inherits(covariates, "list")) {
-        stop("Covariates need to be specified as a list!")
-      } else {
-        for(key in names(covariates)) {
-          if(! inherits(covariates[[key]], "covariate")) {
-            if(inherits(covariates[[key]], "numeric")) { # auto-conversion for convenience
-              covariates[[key]] <- new_covariate(covariates[[key]])
-            }
-          }
-        }
-      }
-    }
+    check_sim_model(ode, analytical)
+    parameters <- add_kappa_parameters(parameters, ode, verbose)
+    p <- as.list(parameters)
+    check_iov_bins(iov_bins, ode)
+    check_required_args(parameters, parameters_table, regimen)
+    covariates <- parse_covariates(covariates, covariates_table)
+    parameters_table <- parse_parameters_table(parameters_table)
     if(!is.null(parameters_table)) {
-      if(inherits(parameters_table, "data.frame") || inherits(parameters_table, "data.table")) {
-        parameters_table <- table_to_list(parameters_table)
-      }
-      if(!inherits(parameters_table, "list")) {
-        stop("Sorry, covariates for population seem to be misspecified. See manual for more information.")
-      }
-      if(length(parameters_table) != n_ind) {
-        n_ind <- length(parameters_table)
-      }
+      n_ind <- length(parameters_table)
       p <- parameters_table[[1]]
     }
+    covariates_table <- parse_covariates_table(covariates_table, covariates_implementation)
     if(!is.null(covariates_table)) {
-      if(inherits(covariates_table, "data.frame") || inherits(covariates_table, "data.table")) {
-        covariates_table <- covariates_table_to_list(covariates_table, covariates_implementation)
-      }
-      if(! inherits(covariates_table, "list")) {
-        stop("Sorry, covariates for population seem to be misspecified. See manual for more information.")
-      }
-      if(length(covariates_table) != n_ind) {
-        n_ind <- length(covariates_table)
-      }
+      n_ind <- length(covariates_table)
       message(paste0("Simulating ", n_ind, " individuals."))
     }
-    ## check parameters specified
     if(is.null(analytical)) {
-      pars_ode <- attr(ode, "parameters")
-      rates <- paste0("rate[", 0:(size-1), "]")
-      if(!all(pars_ode %in% c(names(p), rates))) {
-        m <- match(c(names(p), names(covariates)), pars_ode)
-        if(length(m) == 0) {
-          missing <- pars_ode
-        } else {
-          missing <- pars_ode[-m[!is.na(m)]]
-        }
-        stop("Not all parameters for this model have been specified. Missing: \n  ", paste(pars_ode[-m[!is.na(m)]], collapse=", "))
-      }
-      covs_ode <- attr(ode, "covariates")
-      if(!is.null(covs_ode)) {
-        if(!is.null(covariates_table)) {
-          covariates_tmp <- covariates_table[[1]]
-        } else {
-          covariates_tmp <- covariates
-        }
-        if(all(covs_ode != "") && !all(covs_ode %in% c(names(covariates_tmp)))) {
-          m <- match(names(covariates_tmp), covs_ode)
-          if(length(m) == 0) {
-            missing <- covs_ode
-          } else {
-            missing <- covs_ode[-m[!is.na(m)]]
-          }
-          stop("Not all covariates for this model have been specified. Missing: \n  ", paste(missing, collapse=", "))
-        }
-      }
+      check_model_parameters(ode, p, covariates)
+      check_model_covariates(
+        ode,
+        if(is.null(covariates_table)) covariates else covariates_table[[1]]
+      )
     }
-    if(! (inherits(regimen, "regimen") || inherits(regimen, "regimen_multiple"))) {
+    if(!inherits(regimen, c("regimen", "regimen_multiple"))) {
       stop("Please create a regimen using the new_regimen() function!")
     }
     if(verbose) {
       message("Simulating...")
     }
-  } else {
-    size <- attr(ode, "size")
   }
-  if (!is.null(omega)) {
-    if(inherits(omega, "matrix")) {
-      omega_mat <- omega
-    }
-    if(mode(omega) == "numeric") {
-      omega_mat <- triangle_to_full(omega)
-    }
-    etas <- mvrnorm2(n = n_ind, mu=rep(0, nrow(omega_mat)), Sigma=omega_mat, sequence=sequence)
-    if(n_ind == 1) {
-      etas <- t(matrix(etas))
-    }
+
+  ## Sample inter-individual variability
+  if(!is.null(omega)) {
+    omega_mat <- triangle_to_full(omega)
+    etas <- sample_etas(omega_mat, n_ind, sequence)
   }
-  if(inherits(regimen, "regimen_multiple")) {
+
+  ## Create the design (event table)
+  multiple_regimens <- inherits(regimen, "regimen_multiple")
+  if(multiple_regimens) { # designs are created per individual, below
     n_ind <- length(regimen)
   } else {
     if(is.null(t_obs)) {
@@ -363,94 +221,58 @@ sim <- function (ode = NULL,
       obs_type <- rep(1, length(t_obs))
     }
     if(is.null(event_table)) {
-      if(is.null(covariates_table)) {
-        design <- create_event_table(regimen, t_max, t_obs, t_tte, t_init = t_init + t_ss, p, covariates, model = ode, obs_type = obs_type)
-      } else {
-        design <- create_event_table(regimen, t_max, t_obs, t_tte, t_init = t_init + t_ss, p, covariates_table[[1]], model = ode, obs_type = obs_type)
-      }
+      design <- create_event_table(
+        regimen, t_max, t_obs, t_tte, t_init = t_shift, p,
+        if(is.null(covariates_table)) covariates else covariates_table[[1]],
+        model = ode, obs_type = obs_type
+      )
       if(return_event_table) {
         return(design)
       }
     } else {
       design <- event_table
     }
-    design_i <- design
     p$dose_times <- regimen$dose_times
     p$dose_amts  <- regimen$dose_amts
   }
 
   ## Use analytical equations (ADVAN):
   if(!is.null(analytical)) {
-    ana_model <- advan(analytical, cpp = TRUE)
-    simdata <- advan_create_data(regimen = regimen,
-                                 parameters = parameters,
-                                 cmts = attr(ana_model, "cmt"),
-                                 t_obs = t_obs,
-                                 covariates = covariates,
-                                 covariate_model = covariate_model)
-    res <- ana_model(simdata)
-    out <- advan_parse_output(
-      res,
-      cmts = attr(ana_model, "cmt"),
+    return(sim_analytical(
+      analytical,
+      regimen = regimen,
+      parameters = parameters,
       t_obs = t_obs,
-      extra_t_obs = extra_t_obs,
-      regimen = regimen)
-    return(out)
+      covariates = covariates,
+      covariate_model = covariate_model,
+      extra_t_obs = extra_t_obs
+    ))
   }
 
   ## Continue with ODE simulation
-  if (is.null(A_init)) {
-    A_init <- rep(0, size)
-  }
-  events <- c() # only for tte
-  if(inherits(regimen, "regimen_multiple") && !is.null(covariates_table)) {
+  if(multiple_regimens && !is.null(covariates_table)) {
     stop("Sorry, can't simulate multiple regimens for a population in single call to PKPDsim. Use a loop instead.")
   }
-
-  ## Set up mixture model
-  use_mixture <- FALSE
-  if(!is.null(attr(ode, "mixture"))) {
-    use_mixture <- TRUE
-    mixture_obj <- attr(ode, "mixture")[[1]]
-    mixture_obj$parameter <- names(attr(ode, "mixture"))[[1]]
-    if(!is.null(parameters_table)) {
-      if(length(parameters_table) != length(mixture_group)) {
-        stop("Length of `mixture_group` vector should be same as length of `parameters_table`.")
-      }
-    }
-    if(!is.null(covariates_table)) {
-      if(length(covariates_table) != length(mixture_group)) {
-        stop("Length of `mixture_group` vector should be same as length of `covariates_table`.")
-      }
-    }
-    if(is.null(mixture_group)) {
-      if(verbose) message(paste0(
-        "No `mixture_group` supplied, using value specified in `parameters` for ",
-        mixture_obj$parameter, "."
-      ))
-    }
+  if(is.null(A_init)) {
+    A_init <- rep(0, attr(ode, "size"))
   }
-
+  if(is.null(iov_bins)) {
+    iov_bins <- c(0, 99999) # dummy
+  }
+  mixture <- get_mixture(ode, mixture_group, parameters_table, covariates_table, verbose)
   ## Override integrator step size if precision tied to model
-  int_step_size <- ifelse(!is.null(attr(ode, "int_step_size")), as.num(attr(ode, "int_step_size")), int_step_size)
+  if(!is.null(attr(ode, "int_step_size"))) {
+    int_step_size <- as.num(attr(ode, "int_step_size"))
+  }
   comb <- vector(mode = "list", length = n_ind)
   for (i in 1:n_ind) {
-    p_i <- p
-    if(!is.null(covariates_table)) {
-      covariates_tmp <- covariates_table[[i]]
-      design_i <- create_event_table(regimen, t_max, t_obs, t_tte, t_init = t_init + t_ss, p_i, covariates_table[[i]], model = ode, obs_type = obs_type)
-    } else {
-      covariates_tmp <- covariates
+    ## Individual parameters, covariates, and design
+    p_i <- if(is.null(parameters_table)) p else parameters_table[[i]]
+    if(!is.null(mixture) && !is.null(mixture_group)) {
+      p_i[[mixture$parameter]] <- mixture$values[mixture_group[i]]
     }
-    if(!is.null(parameters_table)) {
-      p_i <- parameters_table[[i]]
-    }
-    if(use_mixture) {
-      if(!is.null(mixture_group)) {
-        p_i[[mixture_obj$parameter]] <- mixture_obj$values[mixture_group[i]]
-      }
-    }
-    if(inherits(regimen, "regimen_multiple")) {
+    covariates_i <- if(is.null(covariates_table)) covariates else covariates_table[[i]]
+    if(multiple_regimens) {
       if(is.null(t_obs)) { # find reasonable default to output
         t_obs <- get_t_obs_from_regimen(
           regimen[[i]], obs_step_size, t_max,
@@ -459,67 +281,26 @@ sim <- function (ode = NULL,
       if(is.null(obs_type)) {
         obs_type <- rep(1, length(t_obs))
       }
-      design_i <- create_event_table(regimen[[i]], t_max, t_obs, t_tte, t_init = t_init + t_ss, p_i, covariates_tmp)
-      if(inherits(regimen, "regimen_multiple")) {
-        p_i$dose_times <- regimen[[i]]$dose_times
-        p_i$dose_amts <- regimen[[i]]$dose_amts
-      }
+      design_i <- create_event_table(regimen[[i]], t_max, t_obs, t_tte, t_init = t_shift, p_i, covariates_i)
+      p_i$dose_times <- regimen[[i]]$dose_times
+      p_i$dose_amts <- regimen[[i]]$dose_amts
+    } else if(!is.null(covariates_table)) {
+      design_i <- create_event_table(regimen, t_max, t_obs, t_tte, t_init = t_shift, p, covariates_i, model = ode, obs_type = obs_type)
+    } else {
+      design_i <- design
     }
     # design_i will already have adjusted t_obs for t_init and t_ss but we need
     # it updated in this scope too. Ensure precision is not too high.
+    # TODO: this shifts `t_obs` again for every individual, so with `t_init` or
+    # steady state dosing the output is incorrect when `n_ind` > 1.
     t_obs <- round(t_obs + t_init + t_ss, 6)
-    if (!is.null(omega)) {
-      n_om <- nrow(omega_mat)
-      if(length(omega_type) == 1) {
-        omega_type <- rep(omega_type, n_om)
-      } else {
-        if(length(omega_type) != n_om) {
-          warning("Length of `omega_type` vector is not equal to expected number of omega's. This could lead to errors or unexpected results.")
-        }
-      }
-      if (any(omega_type == "exponential")) {
-        idx <- (omega_type == "exponential")[1:n_om]
-        p_i[(1:nrow(omega_mat))[idx]] <- (utils::relist(unlist(utils::as.relistable(p_i[1:nrow(omega_mat)])) * exp(etas[i,])))[idx]
-      }
-      if(any(omega_type == "normal")) {
-        idx <- (omega_type == "normal")[1:n_om]
-        p_i[(1:nrow(omega_mat))[idx]] <- utils::relist(unlist(utils::as.relistable(p_i[1:nrow(omega_mat)])) + etas[i,])[idx]
-      }
+    if(!is.null(omega)) {
+      p_i <- apply_iiv(p_i, etas[i,], omega_type)
     }
-    tmp <- c()
-    if(!is.null(t_max)) {
-      p_i$dose_times <- p_i$dose_times[p_i$dose_times <= t_max]
-    }
-    if(length(p_i$t_inf) < length(p_i$dose_times)) {
-      p_i$t_inf <- rep(p_i$t_inf[1], length(p_i$dose_times))
-    }
-    ## Set infusion rates. Work on the plain `rate` vector instead of
-    ## assigning into a subset of the data.frame for every dose (slow).
-    ## This only does something when `t_inf` is supplied in the parameters.
-    ## Unusual cases (no or NA matches, non-scalar rate) fall back to the
-    ## data.frame assignment, so behavior is unchanged.
-    rate_vec <- design_i$rate
-    for(k in seq(p_i$dose_times)) {
-      idx_rate <- design_i$t >= p_i$dose_times[k] & design_i$t < (p_i$dose_times[k] + p_i$t_inf[k])
-      rate_k <- p_i$dose_amts[k] / p_i$t_inf[k]
-      if(length(idx_rate) == 0 && length(rate_k) == 0) {
-        next # no `t_inf` in parameters (the usual case): nothing to assign
-      }
-      if(length(rate_k) == 1 && length(idx_rate) == length(rate_vec) && !anyNA(idx_rate) && any(idx_rate)) {
-        rate_vec[idx_rate] <- rate_k
-      } else {
-        design_i$rate <- rate_vec
-        design_i[idx_rate,]$rate <- rate_k
-        rate_vec <- design_i$rate
-      }
-    }
-    design_i$rate <- rate_vec
+    p_i <- prepare_dose_parameters(p_i, t_max)
+    design_i <- set_infusion_rates(design_i, p_i)
     p_i$rate <- 0
 
-    ## Inter-occasion variability:
-    if(is.null(iov_bins)) {
-      iov_bins <- c(0, 99999) # dummy
-    }
     if(return_design) {
       return(list(
         A_init = A_init,
@@ -533,78 +314,24 @@ sim <- function (ode = NULL,
       ))
     }
 
-    #################### Main call to ODE solver / analytical eq solver #######################
-    if(!is.null(ode)) {
-      tmp <- ode(A_init, design_i, p_i, iov_bins, lagtime, int_step_size)
-    } else {
-      tmp <- analytical_eqn_wrapper(analytical, design_i, p_i)
-    }
-    #####################################################################
+    #################### Main call to ODE solver #######################
+    tmp <- ode(A_init, design_i, p_i, iov_bins, lagtime, int_step_size)
+    ####################################################################
 
-    tmp$y <- matrix(unlist(tmp$y), nrow = length(tmp$time), byrow = TRUE)
-    tmp <- as.data.frame(tmp)
-
-    dat_obs <- create_obs_data(
-      ode_data = tmp,
-      obs_attr = attr(ode, "obs"),
-      id = i
-    )
-
-    if(only_obs || !is.null(analytical)) {
-      dat_ind <- dat_obs
-    } else {
-      y_cols <- grep("^y", colnames(tmp))
-      comp_labels <- gsub("y\\.", "", colnames(tmp)[y_cols])
-      # If there's just one y column it's called y, not y.1; make sure it gets
-      # labeled 1
-      comp_labels <- gsub("y", "1", comp_labels)
-
-      dat_ind <- reshape_comp_long(tmp, y_cols, comp_labels)
-      dat_ind$id <- i
-      dat_ind <- data.table::rbindlist(
-        list(dat_ind, dat_obs),
-        use.names = TRUE
-      )
-    }
-    names(dat_ind)[names(dat_ind) == "time"] <- "t"
+    dat_ind <- format_ode_output(tmp, ode, id = i, only_obs = only_obs)
 
     ## Add parameters, variables and/or covariates, if needed. Implementation is slow, can be improved.
-    ## Parameters
-    if(!is.null(output_include$parameters) && output_include$parameters) {
-      dat_ind <- cbind(
-        dat_ind,
-        # These should be single values, so ok to repeat them for every row in
-        # the data
-        as.data.frame(p_i[!names(p_i) %in% c("dose_times", "dose_amts", "rate")])
-      )
+    if(is_option_set(output_include$parameters)) {
+      # These should be single values, so ok to repeat them for every row in
+      # the data
+      dat_ind <- cbind(dat_ind, as.data.frame(get_output_parameters(p_i)))
     }
-    ## Covariates
     cov_names <- NULL
-    if(!is.null(output_include$covariates) && output_include$covariates && (!is.null(covariates) || !is.null(covariates_table))) {
-      cov_names <- names(covariates_tmp)
-      # List of data frames for each covariate
-      calculated_covs <- lapply(cov_names, function(key) {
-        calculated_cov <- unique(
-          data.frame(
-            t = design_i$t,
-            # calculate covariate values based on time and gradient
-            design_i[[paste0("cov_", key)]] + (design_i$t - design_i[[paste0("cov_t_", key)]]) * design_i[[paste0("gradients_", key)]]
-          )
-        )
-        names(calculated_cov) <- c("t", key)
-        calculated_cov
-      })
-      calculated_covs <- Reduce(
-        function(x, y) merge(x, y, by = "t"),
-        calculated_covs
-      )
-      dat_ind <- merge(dat_ind, calculated_covs, by = "t", all.x = TRUE)
+    if(is_option_set(output_include$covariates) && (!is.null(covariates) || !is.null(covariates_table))) {
+      cov_names <- names(covariates_i)
+      dat_ind <- add_covariates_to_output(dat_ind, design_i, cov_names)
     }
-
-    ## Variables
-    var_names <- attr(ode, "variables")
-    var_names <- setdiff(var_names, cov_names)
-    var_names <- var_names[var_names != "NULL"]
+    var_names <- setdiff(attr(ode, "variables"), c(cov_names, "NULL"))
     if(is.null(output_include$variables) || isFALSE(output_include$variables)) {
       ## Drop variable names if not requested
       dat_ind[names(dat_ind) %in% var_names] <- NULL
@@ -612,57 +339,25 @@ sim <- function (ode = NULL,
 
     comb[[i]] <- dat_ind
   }
-
   comb <- data.table::rbindlist(comb, use.names = TRUE)
 
-  # Add concentration to dataset, and perform scaling and/or transformation:
+  ## Select the requested observations
   par_names <- NULL
-  if(!is.null(output_include$parameters) && output_include$parameters) {
-    par_names <- names(p_i)[!names(p_i) %in% c("dose_times", "dose_amts", "rate")]
+  if(is_option_set(output_include$parameters)) {
+    par_names <- names(get_output_parameters(p_i))
   }
-  all_names <- unique(c(par_names, cov_names, var_names))
-  all_names <- intersect(all_names, names(comb)) # only cols that appear in data
+  extra_cols <- unique(c(par_names, cov_names, var_names))
+  extra_cols <- intersect(extra_cols, names(comb)) # only cols that appear in data
+  comb <- remove_duplicate_rows(
+    comb,
+    dose_times = design_i[design_i$evid > 0, ]$t,
+    extra_t_obs = extra_t_obs
+  )
+  comb <- select_requested_obs(comb, t_obs, obs_type, extra_cols)
 
-  ## remove dose-times from regimen
-  ## but leave ones that were also in t_obs
-  ## also leave extra obs when bolus, because this may be needed (controlled below using `extra_t_obs`)
-  dose_times <- design_i[design_i$evid > 0, ]$t
-  ## `t_chr` is how paste() converts `t`, computed once and reused below.
-  ## A row can only duplicate an earlier row with the same `t_chr`, so the
-  ## (expensive) key including `y` is only built for rows sharing a `t_chr`
-  ## with a row at a dose time.
-  t_chr <- as.character(comb$t)
-  is_dose_t <- comb$t %in% dose_times
-  cand <- t_chr %in% t_chr[is_dose_t]
-  dup_y <- logical(nrow(comb))
-  dup_y[cand] <- duplicated(paste(comb$id[cand], comb$comp[cand], t_chr[cand], comb$obs_type[cand], comb$y[cand], sep="_"))
-  .rows_keep <- !(is_dose_t & dup_y)
-  comb <- comb[.rows_keep,]
-  t_chr <- t_chr[.rows_keep]
-
-  dup_t <- duplicated(paste(comb$id, comb$comp, t_chr, comb$obs_type, sep="_"))
-  if(!extra_t_obs) {
-    ## include the observations at which a bolus dose is added into the output object too
-    .rows_keep <- !dup_t
-  } else { # only remove duplicates at t=0
-    .rows_keep <- !(dup_t & comb$t == 0)
-  }
-  comb <- comb[.rows_keep,]
-  t_chr <- t_chr[.rows_keep]
-  grid <- expand.grid(paste(t_obs, obs_type, sep="_"), unique(comb$id), unique(comb$comp))
-  colnames(grid) <- c("t_obs_type", "id", "comp")
-  comb$t_obs_type <- paste(t_chr, comb$obs_type, sep = "_")
-  comb$rownr <- 1:nrow(comb) # keep row-ordering during merge
-  # Extract all timepoints requested, note that times are still shifted by t_ss
-  # and/or t_init
-  comb <- merge_obs_grid(grid, comb)[, c("id", "t_obs_type", "t", "comp", "y", "obs_type", "rownr", all_names)]
-  rm_cols <- which(colnames(comb) %in% c("t_obs_type", "rownr"))
-  comb <- comb[order(comb$id, comb$comp, comb$t, comb$obs_type, comb$rownr, decreasing=FALSE), -rm_cols]
-  rownames(comb) <- NULL
-  if(!is.null(regimen_orig$ss_regimen)) {
-    t_ss <- utils::tail(regimen_orig$ss_regimen$dose_times,1) + regimen_orig$ss_regimen$interval
-    comb$t <- as.num(comb$t) - t_ss
-  }
+  ## Undo time shifts. Not in one step, to avoid differences in rounding.
+  comb$t <- comb$t - t_ss
+  comb$t <- comb$t - t_init
 
   ## add residual variability
   if(!is.null(res_var)) {
@@ -671,7 +366,6 @@ sim <- function (ode = NULL,
       ruv = res_var,
       obs_type = comb[comb$comp == 'obs',]$obs_type)
   }
-  comb$t <- comb$t - t_init
 
   class(comb) <- c("PKPDsim_data", class(comb))
   attr(comb, "regimen") <- regimen_orig
