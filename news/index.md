@@ -28,13 +28,6 @@
   and
   [`?new_ode_model`](https://insightrx.github.io/PKPDsim/reference/new_ode_model.md)
   ([\#150](https://github.com/InsightRX/PKPDsim/issues/150)).
-- Internal: split up
-  [`sim()`](https://insightrx.github.io/PKPDsim/reference/sim.md) into
-  smaller helper functions. Simulation results are unchanged, with one
-  exception: for models with inter-individual variability on a `t_inf`
-  parameter, infusion rates from one simulated individual no longer
-  carry over to the next. The error messages for missing parameters or
-  covariates now always list what is missing.
 
 ## PKPDsim 1.4.1
 
