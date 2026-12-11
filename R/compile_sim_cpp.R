@@ -143,15 +143,7 @@ compile_sim_cpp <- function(
   idx2 <- grep("insert_state_init", cpp_code)
   cpp_code[idx2] <- paste("   ", code_init)
   cov_timevar <- ""
-  cov_names <- NULL
-  if(!is.null(covariates)) {
-    if(inherits(covariates, "character")) {
-      cov_names <- covariates
-    }
-    if(inherits(covariates, "list")) {
-      cov_names <- names(covariates)
-    }
-  }
+  cov_names <- get_covariate_names(covariates)
   if(!is.null(cov_names) && length(cov_names) > 0) {
     cov_def <- "  // covariate definitions\n"
     cov_tmp <- "    // covariates during integration period\n"

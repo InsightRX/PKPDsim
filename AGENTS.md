@@ -73,6 +73,7 @@ builds an event table and calls the dynamically compiled ODE solver.
 ### Key function files
 
 - **`R/new_ode_model.R`** — Defines ODE models: takes user-supplied C++ ODE code as a string, transforms it (index-shifting, auto-declaring variables, injecting infusion rate terms), then compiles it dynamically via `Rcpp::sourceCpp()`. This is the entry point for custom models.
+- **`R/new_ode_model_inputs.R`**, **`R/new_ode_model_output.R`** — Internal helpers for `new_ode_model()`: checking/preparing input, and turning the resulting model specification into a model object or an R package. To add a new model component, add it to `spec` in `new_ode_model()` and to `get_model_attributes()` / `get_template_values()`.
 - **`R/sim.R`** — Main user-facing simulation function. Handles input validation, covariate interpolation, IIV sampling and application, event-table construction, and then either calls the compiled `ode` object or routes to the ADVAN analytical path.
 - **`R/sim_core.R`** — Separate fast entry point for iterative use (estimation, optimal design). It consumes a precalculated design — e.g. the object from `sim(..., return_design = TRUE)` — and calls the compiled `ode` with no validation.
 - **`R/advan.R`** — Large (~41KB) file implementing ADVAN1–5 analytical solutions for standard PK models without ODE solving.
