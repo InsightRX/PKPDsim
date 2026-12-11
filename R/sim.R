@@ -277,7 +277,7 @@ sim <- function (ode = NULL,
         parameters_table <- table_to_list(parameters_table)
       }
       if(!inherits(parameters_table, "list")) {
-        stop("Sorry, covariates for population seem to be misspecified. See manual for more information.")
+        stop("Sorry, `parameters_table` seems to be misspecified. See manual for more information.")
       }
       if(length(parameters_table) != n_ind) {
         n_ind <- length(parameters_table)
@@ -289,7 +289,7 @@ sim <- function (ode = NULL,
         covariates_table <- covariates_table_to_list(covariates_table, covariates_implementation)
       }
       if(! inherits(covariates_table, "list")) {
-        stop("Sorry, covariates for population seem to be misspecified. See manual for more information.")
+        stop("Sorry, `covariates_table` seems to be misspecified. See manual for more information.")
       }
       if(length(covariates_table) != n_ind) {
         n_ind <- length(covariates_table)
