@@ -108,7 +108,8 @@ test_that("write_model_package creates package source", {
     definition = definition,
     test_file = test_file
   )
-  expect_equal(res, pkg_folder)
+  # compare normalized paths: on Windows, dirname() returns "/" separators
+  expect_equal(normalizePath(res), normalizePath(pkg_folder))
 
   read_pkg <- function(...) readLines(file.path(pkg_folder, ...))
   expect_true("// my code" %in% read_pkg("src", "sim_wrapper_cpp.cpp"))
