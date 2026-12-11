@@ -83,6 +83,23 @@ pk_iov <- new_ode_model(
   parameters = names(pars_iov),
   cpp_show_code = FALSE
 )
+# Same model, but with IOV applied in pk_code (i.e. only updated at events)
+pk_iov_pk_code <- new_ode_model(
+  code = "
+      dAdt[1] = -KA * A[1]
+      dAdt[2] = +KA * A[1] -(CL_iov/V) * A[2]
+    ",
+  pk_code = "CL_iov = CL * exp(kappa_CL + eta_CL);",
+  iov = list(
+    cv = list(CL = 0.2),
+    n_bins = 3
+  ),
+  obs = list(cmt = 2, scale = "V"),
+  dose = list(cmt = 1, bioav = 1),
+  declare_variables = c("kappa_CL", "CL_iov"),
+  parameters = names(pars_iov),
+  cpp_show_code = FALSE
+)
 
 # --- From test_compare_results.R ---
 dose_in_cmt_2 <- new_ode_model(
