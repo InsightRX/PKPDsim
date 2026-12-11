@@ -28,6 +28,13 @@
   and
   [`?new_ode_model`](https://insightrx.github.io/PKPDsim/reference/new_ode_model.md)
   ([\#150](https://github.com/InsightRX/PKPDsim/issues/150)).
+- Fixed IOV results depending on the sampling schedule when there was a
+  long period without doses or observations around an IOV bin boundary.
+  [`sim()`](https://insightrx.github.io/PKPDsim/reference/sim.md) now
+  adds a (non-output) event at each IOV bin boundary, so the bin
+  switches at the correct time both when `kappa_*` is used in `pk_code`
+  (previously the previous bin was kept until the next event) and in the
+  ODE code (previously the integrator stepped across the switch).
 
 ## PKPDsim 1.4.1
 

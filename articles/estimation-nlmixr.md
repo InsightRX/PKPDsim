@@ -59,7 +59,7 @@ f
     ##         y ~ prop(err_prop) + add(err_add)
     ##     })
     ## }
-    ## <environment: 0x5722bbdea730>
+    ## <environment: 0x56537f6ba698>
 
 A full code example is included below.
 
