@@ -519,6 +519,10 @@ sim <- function (ode = NULL,
     ## Inter-occasion variability:
     if(is.null(iov_bins)) {
       iov_bins <- c(0, 99999) # dummy
+    } else if(isTRUE(attr(ode, "iov")$n_bins > 1)) {
+      ## make sure IOV bins are switched at the bin boundaries, also when
+      ## there are no doses or observations around those boundaries
+      design_i <- add_iov_bin_events(design_i, iov_bins)
     }
     if(return_design) {
       return(list(

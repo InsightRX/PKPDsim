@@ -740,6 +740,76 @@ describe("IOV", {
       )
     )
   })
+
+  test_that("IOV bin switch does not depend on sampling schedule (RXR-2474)", {
+    ## single dose, IOV bin boundary at t=48 with no dose or observation
+    ## anywhere near it: the simulation should switch bins at t=48 regardless
+    ## of the observation times.
+    pars <- pars_iov
+    pars$kappa_CL_2 <- 0.5
+    reg <- new_regimen(amt = 1000, times = c(0, 12), type = "oral")
+    t_obs_sparse <- c(1, 4, 8, 20, 30, 70, 236)
+    t_obs_dense <- sort(unique(c(t_obs_sparse, 0:240)))
+    bins <- c(0, 48, 9999, 99999)
+    for(mod in list(pk_iov, pk_iov_pk_code)) {
+      sparse <- sim(
+        mod, parameters = pars, regimen = reg, t_obs = t_obs_sparse,
+        iov_bins = bins, only_obs = TRUE
+      )
+      dense <- sim(
+        mod, parameters = pars, regimen = reg, t_obs = t_obs_dense,
+        iov_bins = bins, only_obs = TRUE
+      )
+      expect_equal(sparse$t, t_obs_sparse)
+      expect_equal(sparse$y, dense$y[match(t_obs_sparse, dense$t)])
+    }
+  })
+
+  test_that("IOV bin boundaries are not included in output", {
+    dat <- sim(
+      pk_iov_pk_code,
+      parameters = pars_iov,
+      regimen = reg_iov,
+      t_obs = c(1, 20, 30, 70),
+      iov_bins = c(0, 24, 48, 9999),
+      only_obs = FALSE
+    )
+    expect_false(any(c(24, 48) %in% dat$t))
+    expect_equal(sort(unique(dat$t)), c(1, 20, 30, 70))
+  })
+})
+
+describe("add_iov_bin_events", {
+  design <- data.frame(
+    t = c(0, 0, 10, 100),
+    dose = c(100, 0, 0, 0),
+    type = 0,
+    dum = 0,
+    dose_cmt = c(1, 0, 0, 0),
+    t_inf = 0,
+    evid = c(1, 0, 0, 0),
+    bioav = 0,
+    rate = 0,
+    cov_WT = c(70, 70, 80, 80),
+    cov_t_WT = c(0, 0, 10, 10),
+    gradients_WT = 0,
+    obs_type = c(0, 1, 1, 1)
+  )
+
+  test_that("adds non-observation events at bin boundaries inside range", {
+    res <- add_iov_bin_events(design, c(0, 10, 24, 48, 9999))
+    expect_equal(res$t, c(0, 0, 10, 24, 48, 100))
+    new <- res[res$t %in% c(24, 48), ]
+    expect_true(all(new$evid == 2))
+    expect_true(all(new$dose == 0 & new$rate == 0 & new$obs_type == 0))
+    expect_equal(new$cov_WT, c(80, 80))
+    expect_equal(new$cov_t_WT, c(10, 10))
+  })
+
+  test_that("leaves design unchanged when no bins inside range", {
+    expect_identical(add_iov_bin_events(design, c(0, 100, 9999)), design)
+    expect_identical(add_iov_bin_events(design, NULL), design)
+  })
 })
 
 describe("Compare results from sims with references", {
