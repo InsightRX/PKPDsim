@@ -245,20 +245,22 @@ test_that("model_from_api resets nonmem and ferx to NULL when definition lacks i
   expect_null(captured$nonmem)
   expect_null(captured$ferx)
 
-  expect_message(
+  suppressMessages(
     expect_message(
-      model_from_api(
-        url = test_path("sample_json", "test_1cmt_iv.json5"),
-        model = "test_1cmt_iv",
-        nonmem = "path/to/model.mod",
-        ferx = "path/to/model.ferx",
-        verbose = TRUE,
-        force = TRUE
+      expect_message(
+        model_from_api(
+          url = test_path("sample_json", "test_1cmt_iv.json5"),
+          model = "test_1cmt_iv",
+          nonmem = "path/to/model.mod",
+          ferx = "path/to/model.ferx",
+          verbose = TRUE,
+          force = TRUE
+        ),
+        "NONMEM"
       ),
-      "NONMEM"
-    ),
-    "FeRx"
-  ) |> suppressMessages()
+      "FeRx"
+    )
+  )
   expect_null(captured$nonmem)
   expect_null(captured$ferx)
 })
