@@ -36,4 +36,6 @@ In PKPDsim/Monolix, for a bioavailability of 50\%, an AMT of 100 mg and rate of 
 to 50 mg and 50 mg/hour, respectively, to keep the infusion length the same. This is not the case
 in NONMEM. Therefore, the easiest way to work around this is for the user to compute the rate manually
 in NONMEM using custom code. Therefore, we set the \code{RATE} column to \code{-1} for such infusions.
+This applies only to doses with an infusion time into compartments where bioavailability is not 1;
+other doses keep their rate (0 for bolus and oral doses).
 }
