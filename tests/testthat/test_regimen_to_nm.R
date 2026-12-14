@@ -208,13 +208,13 @@ test_that("rate = 'explicit' writes rates scaled by numeric bioavailability", {
 
 test_that("rate = 'explicit' keeps rates for bioavailability 1 and bolus doses", {
   a <- new_regimen(
-    amt = c(400, 200, 100),
+    amt = c(400, 200, 300),
     times = c(0, 12, 24),
     t_inf = c(0, 2, 2),
     type = c("bolus", "infusion", "infusion")
   )
   b <- regimen_to_nm(a, dose_cmt = c(1, 1, 2), bioav = c(0.5, 1), rate = "explicit")
-  expect_equal(b$RATE, c(0, 200 * 0.5 / 2, 100 / 2))
+  expect_equal(b$RATE, c(0, 200 * 0.5 / 2, 300 / 2))
 })
 
 test_that("rate = 'explicit' keeps RATE = -1 and adds DUR for parameter bioavailability", {
