@@ -10,7 +10,8 @@ regimen_to_nm(
   n_ind = 1,
   t_obs = NULL,
   obs_cmt = 1,
-  bioav = NULL
+  bioav = NULL,
+  rate = c("nonmem", "explicit")
 )
 }
 \arguments{
@@ -24,7 +25,18 @@ regimen_to_nm(
 
 \item{obs_cmt}{observation compartment for added observation time(s)}
 
-\item{bioav}{bioavailability (numeric vector, can not be a parameter)}
+\item{bioav}{bioavailability per compartment (numeric, or character for
+bioavailability specified as a model parameter)}
+
+\item{rate}{how to write the rate of infusions into compartments with
+bioavailability other than 1. \code{"nonmem"} (default) sets \code{RATE} to \code{-1}, so
+that the rate is defined in the NONMEM model. \code{"explicit"} writes the rate
+as \code{AMT * bioav / t_inf}, which keeps the infusion duration fixed as in the
+simulation. Where bioavailability is a model parameter, \code{"explicit"} keeps
+\code{RATE = -1} and adds the infusion duration in column \code{DUR} (0 for other
+records), so that the NONMEM model can compute the rate as
+\verb{F<n> * AMT / DUR}. To scale infusion durations, apply
+\code{\link[=apply_duration_scale]{apply_duration_scale()}} to \code{reg} first.}
 }
 \value{
 Data frame containing doses

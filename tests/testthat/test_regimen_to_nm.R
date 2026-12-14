@@ -194,3 +194,62 @@ test_that("compartments beyond the length of bioav have bioavailability 1", {
   )
   expect_equal(b$RATE, c(100, 100))
 })
+
+test_that("rate = 'explicit' writes rates scaled by numeric bioavailability", {
+  a <- new_regimen(amt = 50, times = c(0, 12), type = "sc")
+  expect_no_message(
+    b <- regimen_to_nm(a, n_ind = 2, t_obs = 1, bioav = c(100, 0, 0), rate = "explicit"),
+    message = "Setting rate to be handled in NONMEM model"
+  )
+  expect_equal(b$RATE[b$EVID == 1], rep(50 * 100 * 60, 4))
+  expect_equal(b$RATE[b$EVID == 0], c(0, 0))
+  expect_null(b$DUR)
+})
+
+test_that("rate = 'explicit' keeps rates for bioavailability 1 and bolus doses", {
+  a <- new_regimen(
+    amt = c(400, 200, 100),
+    times = c(0, 12, 24),
+    t_inf = c(0, 2, 2),
+    type = c("bolus", "infusion", "infusion")
+  )
+  b <- regimen_to_nm(a, dose_cmt = c(1, 1, 2), bioav = c(0.5, 1), rate = "explicit")
+  expect_equal(b$RATE, c(0, 200 * 0.5 / 2, 100 / 2))
+})
+
+test_that("rate = 'explicit' keeps RATE = -1 and adds DUR for parameter bioavailability", {
+  a <- new_regimen(
+    amt = c(400, 200, 100),
+    times = c(0, 12, 24),
+    t_inf = c(0, 2, 1),
+    type = c("bolus", "infusion", "infusion")
+  )
+  expect_message(
+    b <- regimen_to_nm(
+      a, n_ind = 2, t_obs = 13, dose_cmt = c(1, 1, 2), bioav = c("Fi", 0.5), rate = "explicit"
+    ),
+    "Setting rate to be handled in NONMEM model"
+  )
+  dose <- b[b$EVID == 1, ]
+  expect_equal(dose$RATE, rep(c(0, -1, 100 * 0.5 / 1), 2))
+  expect_equal(dose$DUR, rep(c(0, 2, 0), 2))
+  expect_equal(b$DUR[b$EVID == 0], c(0, 0))
+})
+
+test_that("rate = 'explicit' uses scaled infusion durations", {
+  a <- new_regimen(amt = 100, times = 0, t_inf = 1, type = "infusion")
+  a <- apply_duration_scale(a, duration_scale = 2)
+  b <- regimen_to_nm(a, bioav = 0.5, rate = "explicit")
+  expect_equal(b$RATE, 100 * 0.5 / 2)
+  b <- suppressMessages(regimen_to_nm(a, bioav = "Fi", rate = "explicit"))
+  expect_equal(b$DUR, 2)
+})
+
+test_that("rate = 'nonmem' is the default", {
+  a <- new_regimen(amt = 100, times = c(0, 12), t_inf = 1, type = "infusion")
+  expect_identical(
+    suppressMessages(regimen_to_nm(a, bioav = 0.5)),
+    suppressMessages(regimen_to_nm(a, bioav = 0.5, rate = "nonmem"))
+  )
+  expect_error(regimen_to_nm(a, bioav = 0.5, rate = "other"))
+})

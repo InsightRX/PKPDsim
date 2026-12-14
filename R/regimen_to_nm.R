@@ -14,7 +14,17 @@
 #' @param n_ind repeat for `n_ind` subjects
 #' @param t_obs add observation time(s)
 #' @param obs_cmt observation compartment for added observation time(s)
-#' @param bioav bioavailability (numeric vector, can not be a parameter)
+#' @param bioav bioavailability per compartment (numeric, or character for
+#'   bioavailability specified as a model parameter)
+#' @param rate how to write the rate of infusions into compartments with
+#'   bioavailability other than 1. `"nonmem"` (default) sets `RATE` to `-1`, so
+#'   that the rate is defined in the NONMEM model. `"explicit"` writes the rate
+#'   as `AMT * bioav / t_inf`, which keeps the infusion duration fixed as in the
+#'   simulation. Where bioavailability is a model parameter, `"explicit"` keeps
+#'   `RATE = -1` and adds the infusion duration in column `DUR` (0 for other
+#'   records), so that the NONMEM model can compute the rate as
+#'   `F<n> * AMT / DUR`. To scale infusion durations, apply
+#'   [apply_duration_scale()] to `reg` first.
 #'
 #' @export
 #' @return Data frame containing doses
@@ -24,8 +34,10 @@ regimen_to_nm <- function(
   n_ind = 1,
   t_obs = NULL,
   obs_cmt = 1,
-  bioav = NULL
+  bioav = NULL,
+  rate = c("nonmem", "explicit")
 ) {
+  rate <- match.arg(rate)
   if(is.null(reg) || ! "regimen" %in% class(reg)) {
     stop("No regimen or invalid regimen object supplied.")
   }
@@ -54,14 +66,28 @@ regimen_to_nm <- function(
       suppressWarnings(
         bioav_dose <- as.numeric(bioav[cmt_dose])
       )
-      is_infusion <- rep_len(reg$t_inf, n_dose) > 0
-      if(any(is.na(bioav_dose) & is_infusion)) { # only warn when it actually concerns an infusion
+      t_inf <- rep_len(reg$t_inf, n_dose)
+      is_infusion <- t_inf > 0
+      if(rate == "nonmem" && any(is.na(bioav_dose) & is_infusion)) { # only warn when it actually concerns an infusion
         warning("For compartments where bioavailability is specified as model parameter and not as a number, any infusion rates are not corrected for bioavailability.")
       }
       ## Only set rate to model-specified for infusions into compartments
       ## with bioav != 1. For many IV models, bioav may be set explicitly to 1,
       ## and bolus or oral doses (t_inf = 0) keep a rate of 0.
       model_rate <- is_infusion & (is.na(bioav_dose) | bioav_dose != 1)
+      if(rate == "explicit") {
+        ## keep the infusion duration and scale the rate by bioavailability, as
+        ## in the simulation. Parameter bioavailability stays model-defined,
+        ## with the duration in `DUR`.
+        numeric_f <- rep(model_rate & !is.na(bioav_dose), n_ind)
+        explicit_rate <- rep(rep_len(reg$dose_amts, n_dose) * bioav_dose / t_inf, n_ind)
+        dat$RATE[numeric_f] <- explicit_rate[numeric_f]
+        model_rate <- model_rate & is.na(bioav_dose)
+        if(any(model_rate)) {
+          dat$DUR <- 0
+          dat$DUR[rep(model_rate, n_ind)] <- rep(t_inf, n_ind)[rep(model_rate, n_ind)]
+        }
+      }
       if(any(model_rate)) {
         dat$RATE[rep(model_rate, n_ind)] <- -1
         message("Setting rate to be handled in NONMEM model using R parameters.")
@@ -79,6 +105,9 @@ regimen_to_nm <- function(
     obs$MDV <- 0
     if(has_t_inf) {
       obs$RATE <- 0
+    }
+    if(!is.null(dat$DUR)) {
+      obs$DUR <- 0
     }
     dat <- rbind(dat, obs)
     dat <- dat[order(dat$ID, dat$TIME, -dat$EVID, dat$CMT),]
