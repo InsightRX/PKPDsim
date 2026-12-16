@@ -19,6 +19,7 @@ pop_regimen <- function(
     regimen$dose_times <- regimen$dose_times[idx]
     regimen$type <- regimen$type[idx]
     regimen$t_inf <- regimen$t_inf[idx]
+    regimen$cmt <- regimen$cmt[idx]
     regimen$n <- length(idx)
     return(regimen)
 }

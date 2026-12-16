@@ -33,3 +33,12 @@ test_that("returns NULL when no more doses", {
   reg2_s1 <- pop_regimen(reg2, n = 10)
   expect_null(reg2_s1)
 })
+
+test_that("Popping also removes the dosing compartments of the popped doses", {
+  reg <- new_regimen(amt = c(100, 200, 300, 400), times = c(0, 12, 24, 36), type = "bolus", cmt = c(1, 2, 1, 2))
+  reg_p <- pop_regimen(reg, n = 1)
+  expect_equal(reg_p$cmt, c(1, 2, 1))
+  design <- create_event_table(reg_p, t_obs = c(0, 12, 24), p = list(CL = 5, V = 50), covariates = NULL)
+  expect_equal(design$dose[design$evid == 1], c(100, 200, 300))
+  expect_equal(design$dose_cmt[design$evid == 1], c(1, 2, 1))
+})

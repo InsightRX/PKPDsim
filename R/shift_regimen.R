@@ -20,6 +20,7 @@ shift_regimen <- function(
     }
     regimen$type <- regimen$type[-(1:n)]
     regimen$t_inf <- regimen$t_inf[-(1:n)]
+    regimen$cmt <- regimen$cmt[-(1:n)]
     regimen$n <- length(regimen$dose_amts)
     if(regimen$n == 0) {
         return(NULL)
