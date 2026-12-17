@@ -2,21 +2,26 @@
 % Please edit documentation in R/pop_regimen.R
 \name{pop_regimen}
 \alias{pop_regimen}
-\title{Remove n doses (from tail) of PKPDsim regimen}
+\title{Remove doses from the end of a regimen}
 \usage{
 pop_regimen(regimen, n = 1)
 }
 \arguments{
 \item{regimen}{PKPDsim regimen created using \code{new_regimen()}}
 
-\item{n}{number of doses to pop from regimen}
+\item{n}{number of doses to remove, a whole number of 0 or higher}
 }
 \value{
-Input regiment minus selected number of doses
+Regimen without the last \code{n} doses, or \code{NULL} if no doses are left
 }
 \description{
-Opposite of shift_regimen()
+Removes the last \code{n} doses from a regimen. The times of the remaining doses
+do not change. If at least two doses remain, the regimen's \code{interval} is
+updated to the time between the last two.
+}
+\details{
+To remove doses from the start of a regimen, use \code{\link[=shift_regimen]{shift_regimen()}}.
 }
 \seealso{
-shift_regimen
+\code{\link[=shift_regimen]{shift_regimen()}}, \code{\link[=new_regimen]{new_regimen()}}
 }
