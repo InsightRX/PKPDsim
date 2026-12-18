@@ -104,6 +104,7 @@
     "prop": [ 0, 0, 0, 0],
     "add": [ 0.28, 0.254, 0.28, 0.254]
   },
+  "ltbs": true,
   "misc": {
     "model_type": "2cmt_iv",
     "linearity": "nonlinear",
