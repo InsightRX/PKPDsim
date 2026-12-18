@@ -28,7 +28,7 @@ regimen_to_nm <- function(
   obs_cmt = 1,
   bioav = NULL
 ) {
-  if(is.null(reg) || ! "regimen" %in% class(reg)) {
+  if (is.null(reg) || ! "regimen" %in% class(reg)) {
     stop("No regimen or invalid regimen object supplied.")
   }
   dat <- data.frame(cbind(
@@ -45,24 +45,24 @@ regimen_to_nm <- function(
   # also if all doses are bolus
   has_model_bioav <- anyNA(suppressWarnings(as.numeric(bioav)))
   has_rate <- has_t_inf || has_model_bioav
-  if(has_rate) {
-    rate <- if(has_t_inf) reg$dose_amts / reg$t_inf else rep(0, length(reg$dose_amts))
+  if (has_rate) {
+    rate <- if (has_t_inf) reg$dose_amts / reg$t_inf else rep(0, length(reg$dose_amts))
     rate[reg$t_inf == 0] <- 0 # rate of zero indicates bolus
-    if(!is.null(bioav)) {
+    if (!is.null(bioav)) {
       cmt <- rep_len(dose_cmt, length(rate))
       bioav_dose <- suppressWarnings(as.numeric(bioav[cmt])) # NA if a model parameter
       bioav_dose[cmt > length(bioav)] <- 1
       model_rate <- is.na(bioav_dose) & reg$t_inf > 0
       bioav_dose[is.na(bioav_dose)] <- 1
       rate <- rate * bioav_dose
-      if(any(model_rate)) {
+      if (any(model_rate)) {
         rate[model_rate] <- -1
         message("Setting rate to be handled in NONMEM model using R parameters, for infusions where bioavailability is a model parameter.")
       }
     }
     dat$RATE <- rate
   }
-  if(!is.null(t_obs)) {
+  if (!is.null(t_obs)) {
     obs <- data.frame(
       ID = rep(1:n_ind, each = length(t_obs)),
       TIME = rep(t_obs, n_ind))
@@ -71,7 +71,7 @@ regimen_to_nm <- function(
     obs$AMT <- 0
     obs$EVID <- 0
     obs$MDV <- 0
-    if(has_rate) {
+    if (has_rate) {
       obs$RATE <- 0
     }
     dat <- rbind(dat, obs)
