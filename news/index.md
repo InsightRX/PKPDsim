@@ -28,6 +28,17 @@
   and
   [`?new_ode_model`](https://insightrx.github.io/PKPDsim/reference/new_ode_model.md)
   ([\#150](https://github.com/InsightRX/PKPDsim/issues/150)).
+- [`shift_regimen()`](https://insightrx.github.io/PKPDsim/reference/shift_regimen.md)
+  and
+  [`pop_regimen()`](https://insightrx.github.io/PKPDsim/reference/pop_regimen.md)
+  now also remove the dosing compartments (`cmt`) and infusion rates
+  (`rate`) of the removed doses.
+  [`shift_regimen()`](https://insightrx.github.io/PKPDsim/reference/shift_regimen.md)
+  with `n = 0` now removes no doses,
+  [`pop_regimen()`](https://insightrx.github.io/PKPDsim/reference/pop_regimen.md)
+  now updates the dosing `interval` to match the remaining doses, and
+  both give an error if `n` is not a whole number of 0 or higher
+  ([\#165](https://github.com/InsightRX/PKPDsim/issues/165)).
 - Fixed IOV results depending on the sampling schedule when there was a
   long period without doses or observations around an IOV bin boundary.
   [`sim()`](https://insightrx.github.io/PKPDsim/reference/sim.md) now

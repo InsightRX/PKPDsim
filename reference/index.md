@@ -163,7 +163,7 @@
   : Convert a model generated with PKPDsim to an object for nlmixr
 
 - [`pop_regimen()`](https://insightrx.github.io/PKPDsim/reference/pop_regimen.md)
-  : Remove n doses (from tail) of PKPDsim regimen
+  : Remove doses from the end of a regimen
 
 - [`print_list()`](https://insightrx.github.io/PKPDsim/reference/print_list.md)
   : Return a list in R syntax
@@ -182,7 +182,7 @@
   : Find string and replace in file
 
 - [`shift_regimen()`](https://insightrx.github.io/PKPDsim/reference/shift_regimen.md)
-  : Remove n doses (from start) of PKPDsim regimen
+  : Remove doses from the start of a regimen
 
 - [`sim()`](https://insightrx.github.io/PKPDsim/reference/sim.md) :
   Simulate ODE or analytical equation
