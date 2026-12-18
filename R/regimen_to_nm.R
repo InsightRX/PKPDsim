@@ -51,7 +51,7 @@ regimen_to_nm <- function(
     if (!is.null(bioav)) {
       cmt <- rep_len(dose_cmt, length(rate))
       bioav_dose <- suppressWarnings(as.numeric(bioav[cmt])) # NA if a model parameter
-      bioav_dose[cmt > length(bioav)] <- 1
+      bioav_dose[cmt > length(bioav)] <- 1 # compartments without a value have bioavailability 1, as in sim()
       model_rate <- is.na(bioav_dose) & reg$t_inf > 0
       bioav_dose[is.na(bioav_dose)] <- 1
       rate <- rate * bioav_dose
