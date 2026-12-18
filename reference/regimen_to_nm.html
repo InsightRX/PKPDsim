@@ -3,13 +3,19 @@
 in that rates are not automatically recomputed for infusions where bioavailabiliy also applies.
 In PKPDsim/Monolix, for a bioavailability of 50%, an AMT of 100 mg and rate of 100mg/hr would be recalculated
 to 50 mg and 50 mg/hour, respectively, to keep the infusion length the same. This is not the case
-in NONMEM. Therefore, the easiest way to work around this is for the user to compute the rate manually
-in NONMEM using custom code. Therefore, we set the RATE column to -1 for such infusions."><meta property="og:description" content="Note: when bioavailability is used for infusions: NONMEM behaves differently from PKPDsim and Monolix,
+in NONMEM. Therefore, the RATE column is multiplied by the bioavailability of the dosing compartment.
+If that bioavailability is a model parameter its value is not known here, so RATE is set to -1 and
+the rate needs to be defined in the NONMEM model, as R&amp;lt;n&amp;gt; = F&amp;lt;n&amp;gt; * AMT / &amp;lt;infusion length&amp;gt;.
+NONMEM does not allow R&amp;lt;n&amp;gt; in a model when the dataset has no RATE column, so in that case the
+column is also included (as 0) for regimens without infusions."><meta property="og:description" content="Note: when bioavailability is used for infusions: NONMEM behaves differently from PKPDsim and Monolix,
 in that rates are not automatically recomputed for infusions where bioavailabiliy also applies.
 In PKPDsim/Monolix, for a bioavailability of 50%, an AMT of 100 mg and rate of 100mg/hr would be recalculated
 to 50 mg and 50 mg/hour, respectively, to keep the infusion length the same. This is not the case
-in NONMEM. Therefore, the easiest way to work around this is for the user to compute the rate manually
-in NONMEM using custom code. Therefore, we set the RATE column to -1 for such infusions."></head><body>
+in NONMEM. Therefore, the RATE column is multiplied by the bioavailability of the dosing compartment.
+If that bioavailability is a model parameter its value is not known here, so RATE is set to -1 and
+the rate needs to be defined in the NONMEM model, as R&amp;lt;n&amp;gt; = F&amp;lt;n&amp;gt; * AMT / &amp;lt;infusion length&amp;gt;.
+NONMEM does not allow R&amp;lt;n&amp;gt; in a model when the dataset has no RATE column, so in that case the
+column is also included (as 0) for regimens without infusions."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -70,8 +76,11 @@ in NONMEM using custom code. Therefore, we set the RATE column to -1 for such in
 in that rates are not automatically recomputed for infusions where bioavailabiliy also applies.
 In PKPDsim/Monolix, for a bioavailability of 50%, an AMT of 100 mg and rate of 100mg/hr would be recalculated
 to 50 mg and 50 mg/hour, respectively, to keep the infusion length the same. This is not the case
-in NONMEM. Therefore, the easiest way to work around this is for the user to compute the rate manually
-in NONMEM using custom code. Therefore, we set the <code>RATE</code> column to <code>-1</code> for such infusions.</p>
+in NONMEM. Therefore, the <code>RATE</code> column is multiplied by the bioavailability of the dosing compartment.
+If that bioavailability is a model parameter its value is not known here, so <code>RATE</code> is set to <code>-1</code> and
+the rate needs to be defined in the NONMEM model, as <code>R&lt;n&gt; = F&lt;n&gt; * AMT / &lt;infusion length&gt;</code>.
+NONMEM does not allow <code>R&lt;n&gt;</code> in a model when the dataset has no <code>RATE</code> column, so in that case the
+column is also included (as 0) for regimens without infusions.</p>
     </div>
 
     <div class="section level2">
@@ -111,7 +120,8 @@ in NONMEM using custom code. Therefore, we set the <code>RATE</code> column to <
 
 
 <dt id="arg-bioav">bioav<a class="anchor" aria-label="anchor" href="#arg-bioav"></a></dt>
-<dd><p>bioavailability (numeric vector, can not be a parameter)</p></dd>
+<dd><p>bioavailability per compartment, either numeric or the name of a model
+parameter. Compartments without a value have a bioavailability of 1.</p></dd>
 
 </dl></div>
     <div class="section level2">

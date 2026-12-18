@@ -6,9 +6,13 @@ automatically recomputed for infusions where bioavailabiliy also
 applies. In PKPDsim/Monolix, for a bioavailability of 50%, an AMT of 100
 mg and rate of 100mg/hr would be recalculated to 50 mg and 50 mg/hour,
 respectively, to keep the infusion length the same. This is not the case
-in NONMEM. Therefore, the easiest way to work around this is for the
-user to compute the rate manually in NONMEM using custom code.
-Therefore, we set the `RATE` column to `-1` for such infusions.
+in NONMEM. Therefore, the `RATE` column is multiplied by the
+bioavailability of the dosing compartment. If that bioavailability is a
+model parameter its value is not known here, so `RATE` is set to `-1`
+and the rate needs to be defined in the NONMEM model, as
+`R<n> = F<n> * AMT / <infusion length>`. NONMEM does not allow `R<n>` in
+a model when the dataset has no `RATE` column, so in that case the
+column is also included (as 0) for regimens without infusions.
 
 ## Usage
 
@@ -49,7 +53,8 @@ regimen_to_nm(
 
 - bioav:
 
-  bioavailability (numeric vector, can not be a parameter)
+  bioavailability per compartment, either numeric or the name of a model
+  parameter. Compartments without a value have a bioavailability of 1.
 
 ## Value
 
