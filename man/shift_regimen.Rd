@@ -2,23 +2,28 @@
 % Please edit documentation in R/shift_regimen.R
 \name{shift_regimen}
 \alias{shift_regimen}
-\title{Remove n doses (from start) of PKPDsim regimen}
+\title{Remove doses from the start of a regimen}
 \usage{
 shift_regimen(regimen, n = 1, reset_time = TRUE)
 }
 \arguments{
 \item{regimen}{PKPDsim regimen created using \code{new_regimen()}}
 
-\item{n}{number of doses to shift regimen}
+\item{n}{number of doses to remove, a whole number of 0 or higher}
 
-\item{reset_time}{reset the remaining doses to start at t=0?}
+\item{reset_time}{shift the remaining doses to start at t=0? If \code{FALSE}, they
+keep their original times.}
 }
 \value{
-Regimen with selected number of doses removed from start
+Regimen without the first \code{n} doses, or \code{NULL} if no doses are left
 }
 \description{
-Opposite of pop_regimen()
+Removes the first \code{n} doses from a regimen. By default, the times of the
+remaining doses are then shifted so that the first of them is at t=0.
+}
+\details{
+To remove doses from the end of a regimen, use \code{\link[=pop_regimen]{pop_regimen()}}.
 }
 \seealso{
-pop_regimen
+\code{\link[=pop_regimen]{pop_regimen()}}, \code{\link[=new_regimen]{new_regimen()}}
 }
