@@ -5,6 +5,7 @@
 - Documented how time-varying covariates with `implementation = "interpolate"` are applied in `pk_code` (evaluated once per event interval at the end-of-interval value, consistent with NONMEM `$PK`) versus the ODE `code` block (continuous). See `?new_covariate` and `?new_ode_model` (#150).
 - `shift_regimen()` and `pop_regimen()` now also remove the dosing compartments (`cmt`) and infusion rates (`rate`) of the removed doses. `shift_regimen()` with `n = 0` now removes no doses, `pop_regimen()` now updates the dosing `interval` to match the remaining doses, and both give an error if `n` is not a whole number of 0 or higher (#165).
 - Fixed IOV results depending on the sampling schedule when there was a long period without doses or observations around an IOV bin boundary. `sim()` now adds a (non-output) event at each IOV bin boundary, so the bin switches at the correct time both when `kappa_*` is used in `pk_code` (previously the previous bin was kept until the next event) and in the ODE code (previously the integrator stepped across the switch).
+- Fixed `sim()` dropping requested observations, without a warning, when simulating multiple individuals with `t_init` or a steady state regimen (#160).
 
 # PKPDsim 1.4.1
 

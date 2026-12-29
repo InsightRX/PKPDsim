@@ -1305,6 +1305,56 @@ describe("Simulate with multiple observation types", {
 
 })
 
+describe("Shifted observation times with multiple individuals (#160)", {
+  # Each individual should get the same output as when simulated on its own.
+  # Uses a model defined in `setup.R`
+  pars <- data.frame(CL = c(5, 3, 8), V = c(50, 40, 60))
+  reg <- new_regimen(amt = 100, n = 2, interval = 12, type = "infusion", t_inf = 1)
+  reg_ss <- new_regimen(
+    amt = 100, n = 2, interval = 12, type = "infusion", t_inf = 1,
+    ss = TRUE, n_ss = 3
+  )
+  expect_same_as_individual_sims <- function(...) {
+    res <- sim(mod_1cmt_iv, parameters_table = pars, only_obs = TRUE, ...)
+    for (i in seq_len(nrow(pars))) {
+      res_i <- sim(
+        mod_1cmt_iv, parameters = as.list(pars[i, ]), only_obs = TRUE, ...
+      )
+      expect_equal(res$t[res$id == i], res_i$t)
+      expect_equal(res$y[res$id == i], res_i$y)
+    }
+    invisible(res)
+  }
+
+  test_that("no observations are lost with t_init", {
+    res <- expect_same_as_individual_sims(regimen = reg, t_obs = 0:6, t_init = 2)
+    expect_equal(res$t, rep(0:6, 3))
+    expect_same_as_individual_sims(regimen = reg, t_init = 2)
+  })
+
+  test_that("no observations are lost with steady state regimens", {
+    res <- expect_same_as_individual_sims(regimen = reg_ss, t_obs = c(1, 2, 4, 8))
+    expect_equal(res$t, rep(c(1, 2, 4, 8), 3))
+    expect_same_as_individual_sims(regimen = reg_ss)
+  })
+
+  test_that("no observations are lost with covariates_table", {
+    mod <- mod_1cmt_iv
+    attr(mod, "covariates") <- "WT" # req'd to add cov to event table
+    res <- sim(
+      mod,
+      parameters = list(CL = 5, V = 50),
+      covariates_table = data.frame(id = 1:3, WT = c(50, 70, 90), t = 0),
+      regimen = reg,
+      t_obs = 0:6,
+      t_init = 2,
+      only_obs = TRUE
+    )
+    expect_equal(res$t, rep(0:6, 3))
+    expect_equal(res$id, rep(1:3, each = 7))
+  })
+})
+
 describe("Multiple regimens", {
   test_that("multiple regimens for multiple individuals can be simulated", {
 

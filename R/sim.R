@@ -466,8 +466,9 @@ sim <- function (ode = NULL,
       }
     }
     # design_i will already have adjusted t_obs for t_init and t_ss but we need
-    # it updated in this scope too. Ensure precision is not too high.
-    t_obs <- round(t_obs + t_init + t_ss, 6)
+    # it updated in this scope too. Ensure precision is not too high. Do not
+    # overwrite t_obs, since it is used again for the next individual.
+    t_obs_shifted <- round(t_obs + t_init + t_ss, 6)
     if (!is.null(omega)) {
       n_om <- nrow(omega_mat)
       if(length(omega_type) == 1) {
@@ -530,7 +531,7 @@ sim <- function (ode = NULL,
         design = design_i,
         p = p_i,
         int_step_size = int_step_size,
-        t_obs = t_obs,
+        t_obs = t_obs_shifted,
         t_obs_orig = t_obs_orig,
         obs_type = obs_type,
         iov_bins = iov_bins
@@ -653,7 +654,7 @@ sim <- function (ode = NULL,
   }
   comb <- comb[.rows_keep,]
   t_chr <- t_chr[.rows_keep]
-  grid <- expand.grid(paste(t_obs, obs_type, sep="_"), unique(comb$id), unique(comb$comp))
+  grid <- expand.grid(paste(t_obs_shifted, obs_type, sep="_"), unique(comb$id), unique(comb$comp))
   colnames(grid) <- c("t_obs_type", "id", "comp")
   comb$t_obs_type <- paste(t_chr, comb$obs_type, sep = "_")
   comb$rownr <- 1:nrow(comb) # keep row-ordering during merge
