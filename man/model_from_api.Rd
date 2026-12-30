@@ -22,7 +22,8 @@ model_from_api(
 
 \item{model}{model id (used in messages)}
 
-\item{nonmem}{URL or file path to NONMEM file}
+\item{nonmem}{URL or file path to NONMEM file. Only read when the model
+definition lists a NONMEM implementation, otherwise ignored with a warning.}
 
 \item{verbose}{verbosity (T/F)}
 
@@ -34,7 +35,8 @@ model_from_api(
 
 \item{install_all}{force install all, even if model inactive}
 
-\item{ferx}{URL or file path to FeRx file}
+\item{ferx}{URL or file path to FeRx file. Only read when the model
+definition lists a FeRx implementation, otherwise ignored with a warning.}
 
 \item{...}{arguments passed to \code{new_ode_model()} function}
 }
