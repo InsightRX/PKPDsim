@@ -2,13 +2,15 @@
 #'
 #' @param url URL or file path to JSON representation of model
 #' @param model model id (used in messages)
-#' @param nonmem URL or file path to NONMEM file
+#' @param nonmem URL or file path to NONMEM file. Only read when the model
+#' definition lists a NONMEM implementation, otherwise ignored with a warning.
 #' @param verbose verbosity (T/F)
 #' @param get_definition return only the model definition, do not compile
 #' @param to_package compile to package?
 #' @param force force install even if same version number of model already installed.
 #' @param install_all force install all, even if model inactive
-#' @param ferx URL or file path to FeRx file
+#' @param ferx URL or file path to FeRx file. Only read when the model
+#' definition lists a FeRx implementation, otherwise ignored with a warning.
 #' @param ... arguments passed to `new_ode_model()` function
 #' @export
 #' @return Model object created with [PKPDsim::new_ode_model()]
@@ -40,12 +42,8 @@ model_from_api <- function(url,
     ## Add a parameter and initialization code for setting the initial concentration based on a TDM value
     def <- define_tdm_init_model(def)
   }
-  if(!is.null(nonmem) && !is.null(def$implementations$nonmem)) {
-    nonmem <- paste(readLines(nonmem), collapse="\n")
-  }
-  if(!is.null(ferx) && !is.null(def$implementations$ferx)) {
-    ferx <- paste(readLines(ferx), collapse="\n")
-  }
+  nonmem <- read_implementation(nonmem, def$implementations$nonmem, "nonmem", "NONMEM")
+  ferx <- read_implementation(ferx, def$implementations$ferx, "ferx", "FeRx")
   if(is.null(def$comments)) def$comments <- ""
   mod <- NULL
   if(isTRUE(def$build) || install_all) {
@@ -102,4 +100,22 @@ model_from_api <- function(url,
   if(!is.null(mod)) {
     return(mod)
   }
+}
+
+#' Read a NONMEM or FeRx implementation file, if the model definition lists it
+#'
+#' @param path path to the file, or `NULL`
+#' @param listed the entry in the `implementations` of the model definition
+#' @param arg name of the argument, for the warning
+#' @param label name of the software, for the warning
+#' @returns file contents as a single string, or `NULL` (with a warning if a
+#' path was given but the implementation is not listed)
+#' @noRd
+read_implementation <- function(path, listed, arg, label) {
+  if(is.null(path)) return(NULL)
+  if(is.null(listed)) {
+    warning("Model definition does not list a ", label, " implementation; ignoring `", arg, "`.", call. = FALSE)
+    return(NULL)
+  }
+  paste(readLines(path), collapse="\n")
 }
